@@ -9,6 +9,9 @@ jobs:
     name: Release
     permissions:
       contents: write
+      # semantic-release comments on the issues and pull requests a release resolves.
+      issues: write
+      pull-requests: write
       packages: write
       id-token: write
       attestations: write
