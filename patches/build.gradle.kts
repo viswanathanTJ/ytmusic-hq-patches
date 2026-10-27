@@ -4,7 +4,7 @@ patches {
     // TODO: Update this section with your project details.
     about {
         name = "viswanathanTJ YT Music patches"
-        description = "Private YouTube Music patches: always high audio quality"
+        description = "Private YouTube Music patches: JioSaavn 320 kbps"
         source = "git@github.com:viswanathanTJ/ytmusic-hq-patches.git"
         author = "viswanathanTJ"
         contact = "na"
