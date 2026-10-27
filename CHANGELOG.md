@@ -1,3 +1,9 @@
+## [1.0.0-dev.3](https://github.com/viswanathanTJ/ytmusic-hq-patches/compare/v1.0.0-dev.2...v1.0.0-dev.3) (2026-10-27)
+
+### 🐛 Bug Fixes
+
+* name the bundle v2k patches ([28a45aa](https://github.com/viswanathanTJ/ytmusic-hq-patches/commit/28a45aa93ce758b68f80c401cc83ddf07521380d))
+
 ## [1.0.0-dev.2](https://github.com/viswanathanTJ/ytmusic-hq-patches/compare/v1.0.0-dev.1...v1.0.0-dev.2) (2026-10-27)
 
 ### ✨ New Features
