@@ -1,10 +1,10 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "1.0.0-dev.1",
+  "version": "1.0.0-dev.2",
   "patches": [
     {
-      "name": "Always high audio quality",
-      "description": "Always streams the highest audio quality YouTube offers, on Wi-Fi and mobile data, whatever the audio quality setting or server-side flags say. This is Opus around 160 kbps, or AAC 256 kbps on a Premium account.",
+      "name": "JioSaavn 320 kbps",
+      "description": "Plays JioSaavn's 320 kbps AAC copy of the song when JioSaavn has the same recording, in step with YouTube Music's own player. Turn it on for Wi-Fi and mobile data separately in Morphe settings > Player > JioSaavn 320 kbps. Uses JioSaavn's private web API.",
       "default": true,
       "category": null,
       "compatiblePackages": [

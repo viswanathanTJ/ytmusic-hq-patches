@@ -15,7 +15,7 @@ Click here to add these patches to Morphe: https://morphe.software/add-source?gi
 ## 🩹 Patches list
 
 <!-- PATCHES_START EXPANDED -->
-> **[v1.0.0-dev.1](https://github.com/viswanathanTJ/ytmusic-hq-patches/releases/tag/v1.0.0-dev.1)**&nbsp;&nbsp;•&nbsp;&nbsp;`dev`&nbsp;&nbsp;•&nbsp;&nbsp;1 patches total
+> **[v1.0.0-dev.2](https://github.com/viswanathanTJ/ytmusic-hq-patches/releases/tag/v1.0.0-dev.2)**&nbsp;&nbsp;•&nbsp;&nbsp;`dev`&nbsp;&nbsp;•&nbsp;&nbsp;1 patches total
 <details open>
 <summary>📦 YouTube Music&nbsp;&nbsp;•&nbsp;&nbsp;1 patch</summary>
 <br>
@@ -27,7 +27,7 @@ Click here to add these patches to Morphe: https://morphe.software/add-source?gi
 
 | 💊&nbsp;Patch | 📜&nbsp;Description | ⚙️&nbsp;Options |
 |----------|----------------|-----------|
-| [Always high audio quality](#always-high-audio-quality) | Always streams the highest audio quality YouTube offers, on Wi-Fi and mobile data, whatever the audio quality setting or server-side flags say. This is Opus around 160 kbps, or AAC 256 kbps on a Premium account. |  |
+| [JioSaavn 320 kbps](#jiosaavn-320-kbps) | Plays JioSaavn's 320 kbps AAC copy of the song when JioSaavn has the same recording, in step with YouTube Music's own player. Turn it on for Wi-Fi and mobile data separately in Morphe settings > Player > JioSaavn 320 kbps. Uses JioSaavn's private web API. |  |
 
 </details>
 
