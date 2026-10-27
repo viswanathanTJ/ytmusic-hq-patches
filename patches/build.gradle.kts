@@ -3,10 +3,10 @@ group = "app.template"
 patches {
     // TODO: Update this section with your project details.
     about {
-        name = "UserXYZ Patches"
-        description = "Patches for apps I like"
-        source = "git@github.com:UserXYZ/morphe-patches.git"
-        author = "Awesome dev"
+        name = "viswanathanTJ YT Music patches"
+        description = "Private YouTube Music patches: always high audio quality"
+        source = "git@github.com:viswanathanTJ/ytmusic-hq-patches.git"
+        author = "viswanathanTJ"
         contact = "na"
         website = "na"
         license = "GPLv3"
