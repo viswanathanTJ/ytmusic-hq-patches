@@ -1,10 +1,9 @@
 group = "app.template"
 
 patches {
-    // TODO: Update this section with your project details.
     about {
-        name = "viswanathanTJ YT Music patches"
-        description = "Private YouTube Music patches: JioSaavn 320 kbps"
+        name = "v2k patches"
+        description = "YouTube Music: JioSaavn 320 kbps audio, in step with YouTube Music's own player"
         source = "git@github.com:viswanathanTJ/ytmusic-hq-patches.git"
         author = "viswanathanTJ"
         contact = "na"

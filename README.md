@@ -1,16 +1,34 @@
-# 👋🧩 Morphe Patches template
+# v2k patches
 
-Template repository for Morphe Patches.
+[Morphe](https://morphe.software) patches for **YouTube Music** on Android.
 
 ## ❓ About
 
-Patches for apps I like.
+### JioSaavn 320 kbps
 
-<!-- TODO: Update this about section with a brief introduction/summary about this repo and what it offers. -->
+Plays **JioSaavn's 320 kbps AAC copy** of the song you're listening to, when JioSaavn has the same recording. YouTube Music keeps working exactly as before: queue, seek bar, lyrics, likes and the notification are all its own. The only thing that changes is where the sound comes from. It's the Android version of the [YT Music HQ](https://github.com/viswanathanTJ/yt-music-hd-web) browser extension.
+
+- **Settings:** Morphe settings → Player → **JioSaavn 320 kbps**
+  - **On Wi-Fi**: on by default
+  - **On mobile data**: off by default (320 kbps is about 2.4 MB a minute)
+- **On the player page**, a **High Quality** pill appears after the artist name while JioSaavn's copy is playing.
+- **YouTube's own audio plays instead** when JioSaavn has no matching recording, when the switch is off for the connection you're on, while casting, and whenever JioSaavn's copy fails to load, stalls or ends early.
+
+**What counts as a match:** the same title (ignoring brackets, "feat." credits and soundtrack credits like *(From "Master")*), the same version (a *live*, *remix*, *slowed* or *female* take never matches the studio track), at least one shared artist, and a length within **±2 s**, because JioSaavn's audio follows YouTube Music's playback position. Music videos are usually a different cut from the album track, so they stay on YouTube audio; play the song version instead.
+
+**How it works:** one search call to JioSaavn per song, the stream link decrypted on the phone, then JioSaavn's audio is played in sync with YouTube Music's player (re-seeked if it drifts more than 0.3 s) while YouTube's own output is muted. The patch hooks Android's media session and audio output, not YouTube's internal code, so it should keep working on newer app versions.
+
+> [!IMPORTANT]
+> This uses JioSaavn's private web API, not a public or documented one. It can stop working whenever JioSaavn changes it; every song then simply stays on YouTube audio. Using it this way is against JioSaavn's terms of service. For personal use only. Not affiliated with YouTube, Google, JioSaavn or Morphe.
 
 ### How to use these patches
 
-Click here to add these patches to Morphe: https://morphe.software/add-source?github=viswanathanTJ/ytmusic-hq-patches
+Requires the official **Morphe patches** in the same patching run: they provide the Morphe settings screen these switches are added to.
+
+- **Morphe Manager:** download `patches-<version>.mpp` from [Releases](https://github.com/viswanathanTJ/ytmusic-hq-patches/releases), add it as a patch source next to the Morphe patches, and patch YouTube Music.
+- **Morphe Desktop / CLI:** pass the `.mpp` with `--patches`, together with the Morphe patches.
+
+**Troubleshooting:** `adb logcat -s YTMusicHQ` shows each lookup, the match or why there wasn't one, and every switch between JioSaavn and YouTube audio.
 
 ## 🩹 Patches list
 
@@ -35,13 +53,15 @@ Click here to add these patches to Morphe: https://morphe.software/add-source?gi
 
 ### 🛠️ Building locally
 
-- Run `./gradlew buildAndroid`
+- Run `./gradlew buildAndroid`. Gradle needs `ANDROID_HOME` and a GitHub token with `read:packages` (`GITHUB_ACTOR` and `GITHUB_TOKEN`, or `gpr.user` and `gpr.key` in `~/.gradle/gradle.properties`) to fetch the Morphe patcher.
 - The built patches .mpp file is found in `patches/build/libs/patches-*.mpp`
 - Patch the mpp file using [Morphe-Desktop](https://github.com/MorpheApp/morphe-desktop)
   like any other patch bundle.
+
+The former **Always high audio quality** patch is kept on the [`always-high-audio-quality`](https://github.com/viswanathanTJ/ytmusic-hq-patches/tree/always-high-audio-quality) branch.
 
 See the [Morphe documentation](https://github.com/MorpheApp/morphe-documentation) for more information.
 
 ## 📜 License
 
-UserXYZ Patches are licensed under the [GNU General Public License v3.0](LICENSE)
+v2k patches are licensed under the [GNU General Public License v3.0](LICENSE)
