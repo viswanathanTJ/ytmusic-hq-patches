@@ -1,0 +1,526 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>How a Morphe Patch Works</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Source+Sans+3:ital,wght@0,400;0,600;1,400&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: one reading column; every diagram colour-codes the three kinds of code the same way. */
+:root {
+  --bg: #f6f7f5;
+  --surface: #ffffff;
+  --fg: #1b2420;
+  --muted: #5b6862;
+  --line: #d5dcd8;
+  --app: #c4302b;        /* YouTube Music's own code */
+  --app-soft: #fbe9e8;
+  --patch: #b26a00;      /* patch code: runs once, while patching */
+  --patch-soft: #fdf1dd;
+  --ext: #0b7d72;        /* extension code: runs inside the app */
+  --ext-soft: #e0f3f0;
+  --code-bg: #eef1ef;
+  --font-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121715; --surface: #1a211e; --fg: #e4ebe7; --muted: #9aa8a1; --line: #2e3a35;
+    --app: #ff7a72; --app-soft: #3a1f1d; --patch: #f0b04a; --patch-soft: #3a2c12;
+    --ext: #4fd1bf; --ext-soft: #123430; --code-bg: #0f1412;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #121715; --surface: #1a211e; --fg: #e4ebe7; --muted: #9aa8a1; --line: #2e3a35;
+  --app: #ff7a72; --app-soft: #3a1f1d; --patch: #f0b04a; --patch-soft: #3a2c12;
+  --ext: #4fd1bf; --ext-soft: #123430; --code-bg: #0f1412;
+  color-scheme: dark;
+}
+
+body { margin: 0; background: var(--bg); color: var(--fg); font: 400 17px/1.6 var(--font-body); }
+.page {
+  max-width: 820px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 48px 72px;
+  display: flex; flex-direction: column; gap: 56px;
+}
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(2rem, 5vw, 2.9rem); font-weight: 700; letter-spacing: -0.02em; }
+h2 { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.01em; }
+h3 { font-size: 1.1rem; font-weight: 600; }
+p { margin: 0; max-width: 65ch; }
+section { display: flex; flex-direction: column; gap: 16px; }
+.step { font: 600 0.75rem/1 var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.lede { font-size: 1.15rem; color: var(--muted); max-width: 60ch; }
+code, .mono { font-family: var(--font-mono); font-size: 0.86em; }
+:not(pre) > code { background: var(--code-bg); padding: 0.1em 0.35em; border-radius: 4px; overflow-wrap: anywhere; }
+pre {
+  margin: 0; background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px;
+  padding: 14px 16px; overflow-x: auto; font: 400 0.8rem/1.6 var(--font-mono);
+}
+pre .c { color: var(--muted); }
+pre .add { color: var(--ext); font-weight: 600; }
+pre .del { color: var(--app); text-decoration: line-through; }
+ul { margin: 0; padding-left: 1.2em; max-width: 65ch; display: flex; flex-direction: column; gap: 6px; }
+
+/* Legend: the three colours used everywhere */
+.legend { display: flex; flex-wrap: wrap; gap: 10px 20px; font-size: 0.95rem; }
+.legend span { display: inline-flex; align-items: center; gap: 8px; }
+.sw { width: 14px; height: 14px; border-radius: 3px; border: 2px solid; flex: none; }
+.sw.app { background: var(--app-soft); border-color: var(--app); }
+.sw.patch { background: var(--patch-soft); border-color: var(--patch); }
+.sw.ext { background: var(--ext-soft); border-color: var(--ext); }
+
+/* Diagrams */
+.fig { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; overflow-x: auto; }
+.fig svg { display: block; width: 100%; min-width: 620px; height: auto; }
+figcaption { font-size: 0.9rem; color: var(--muted); margin-top: 10px; max-width: 70ch; }
+svg text { font-family: var(--font-body); fill: var(--fg); }
+svg .t-sm { font-size: 12px; fill: var(--muted); }
+svg .t-md { font-size: 14px; }
+svg .t-b { font-weight: 600; }
+svg .t-mono { font-family: var(--font-mono); font-size: 11.5px; }
+svg .box { fill: var(--surface); stroke: var(--line); stroke-width: 1.5; }
+svg .box-app { fill: var(--app-soft); stroke: var(--app); stroke-width: 2; }
+svg .box-patch { fill: var(--patch-soft); stroke: var(--patch); stroke-width: 2; }
+svg .box-ext { fill: var(--ext-soft); stroke: var(--ext); stroke-width: 2; }
+svg .arrow { stroke: var(--muted); stroke-width: 2; fill: none; }
+svg .arrow-ext { stroke: var(--ext); stroke-width: 2; fill: none; }
+svg .arrow-app { stroke: var(--app); stroke-width: 2; fill: none; }
+svg .head { fill: var(--muted); }
+svg .head-ext { fill: var(--ext); }
+svg .head-app { fill: var(--app); }
+svg .dash { stroke-dasharray: 5 4; }
+svg .c-app { fill: var(--app); }
+svg .c-patch { fill: var(--patch); }
+svg .c-ext { fill: var(--ext); }
+
+/* Two-column cards for "patch time vs run time" */
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-top: 4px solid; border-radius: 8px; padding: 16px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.card.patch { border-top-color: var(--patch); }
+.card.ext { border-top-color: var(--ext); }
+.card p { font-size: 0.97rem; }
+
+.glossary { display: grid; grid-template-columns: max-content 1fr; gap: 10px 20px; margin: 0; }
+.glossary dt { font-family: var(--font-mono); font-size: 0.9rem; font-weight: 600; }
+.glossary dd { margin: 0; color: var(--muted); min-width: 0; }
+@media (max-width: 520px) {
+  .glossary { grid-template-columns: 1fr; gap: 2px; }
+  .glossary dd { margin-bottom: 10px; }
+}
+.note { border-left: 3px solid var(--patch); padding: 4px 0 4px 14px; color: var(--muted); max-width: 65ch; }
+</style>
+
+<main class="page">
+
+<header style="display:flex;flex-direction:column;gap:16px">
+  <span class="step">Morphe patches, explained with the JioSaavn 320 kbps patch</span>
+  <h1>How a Morphe patch changes an app you didn't write</h1>
+  <p class="lede">YouTube Music is Google's app. You don't have its source code. A Morphe patch still adds a settings screen to it, changes what plays, and puts a "High Quality" pill on its player page. This page shows how, step by step.</p>
+  <div class="legend" aria-label="Colour key used in every diagram">
+    <span><i class="sw app"></i>YouTube Music's own code</span>
+    <span><i class="sw patch"></i>Patch code: runs once, while patching</span>
+    <span><i class="sw ext"></i>Extension code: runs inside the app</span>
+  </div>
+</header>
+
+<!-- 1 -->
+<section>
+  <span class="step">1 · The big picture</span>
+  <h2>Three files go in, one app comes out</h2>
+  <p>Patching happens before the app is installed, on your phone (Morphe Manager) or your computer (Morphe Desktop). The patcher opens the original APK, edits it, adds new code to it, and packs it up again as a new APK that you install.</p>
+  <figure class="fig" style="margin:0">
+    <svg viewBox="0 0 760 300" role="img" aria-label="The original APK, the Morphe patches and v2k patches go into the Morphe patcher, which produces a patched APK">
+      <defs>
+        <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="head"/></marker>
+      </defs>
+      <!-- inputs -->
+      <rect x="10" y="20" width="200" height="70" rx="8" class="box-app"/>
+      <text x="26" y="48" class="t-md t-b">YouTube Music APK</text>
+      <text x="26" y="70" class="t-sm">the original, from Google</text>
+
+      <rect x="10" y="115" width="200" height="70" rx="8" class="box-patch"/>
+      <text x="26" y="143" class="t-md t-b">Morphe Patches .mpp</text>
+      <text x="26" y="165" class="t-sm">official: settings screen, etc.</text>
+
+      <rect x="10" y="210" width="200" height="70" rx="8" class="box-patch"/>
+      <text x="26" y="238" class="t-md t-b">v2k patches .mpp</text>
+      <text x="26" y="260" class="t-sm">ours: JioSaavn 320 kbps</text>
+
+      <path d="M210,55 C260,55 260,150 300,150" class="arrow" marker-end="url(#ah)"/>
+      <path d="M210,150 L300,150" class="arrow" marker-end="url(#ah)"/>
+      <path d="M210,245 C260,245 260,150 300,150" class="arrow" marker-end="url(#ah)"/>
+
+      <!-- patcher -->
+      <rect x="305" y="30" width="230" height="240" rx="10" class="box"/>
+      <text x="321" y="58" class="t-md t-b">Morphe patcher</text>
+      <text x="321" y="88" class="t-mono">1. unpack the APK</text>
+      <text x="321" y="114" class="t-mono">2. find code (fingerprints)</text>
+      <text x="321" y="140" class="t-mono">3. edit that code</text>
+      <text x="321" y="166" class="t-mono">4. add extension classes</text>
+      <text x="321" y="192" class="t-mono">5. edit resources (XML)</text>
+      <text x="321" y="218" class="t-mono">6. repack the APK</text>
+      <text x="321" y="244" class="t-mono">7. sign it with your key</text>
+
+      <path d="M535,150 L585,150" class="arrow" marker-end="url(#ah)"/>
+
+      <!-- output -->
+      <rect x="590" y="80" width="160" height="140" rx="8" class="box-app"/>
+      <rect x="600" y="162" width="140" height="50" rx="6" class="box-ext"/>
+      <text x="606" y="108" class="t-md t-b">Patched APK</text>
+      <text x="606" y="130" class="t-sm">Google's code, edited</text>
+      <text x="610" y="183" class="t-sm" style="fill:var(--ext)">+ our extension code</text>
+      <text x="610" y="202" class="t-sm" style="fill:var(--ext)">+ new settings</text>
+    </svg>
+    <figcaption>Every patch in every bundle runs in the same pass. That is why our bundle can add switches to the settings screen that the official Morphe patches create.</figcaption>
+  </figure>
+</section>
+
+<!-- 2 -->
+<section>
+  <span class="step">2 · Inside an APK</span>
+  <h2>An APK is a zip of compiled code and resources</h2>
+  <p>Rename any <code>.apk</code> to <code>.zip</code> and you can open it. The parts that matter here:</p>
+  <figure class="fig" style="margin:0">
+    <svg viewBox="0 0 760 210" role="img" aria-label="An APK contains classes.dex files, a res folder, and AndroidManifest.xml">
+      <rect x="10" y="10" width="740" height="190" rx="10" class="box"/>
+      <text x="28" y="38" class="t-md t-b">base.apk  (a zip file, 73 MB)</text>
+
+      <rect x="28" y="56" width="300" height="126" rx="8" class="box-app"/>
+      <text x="44" y="82" class="t-md t-b">classes.dex … classes10.dex</text>
+      <text x="44" y="104" class="t-sm">the app's compiled code</text>
+      <text x="44" y="126" class="t-mono">72,060 classes</text>
+      <text x="44" y="148" class="t-mono">names like ii, dbn, nfg</text>
+      <text x="44" y="168" class="t-sm">(scrambled on purpose)</text>
+
+      <rect x="346" y="56" width="210" height="126" rx="8" class="box-app"/>
+      <text x="362" y="82" class="t-md t-b">res/</text>
+      <text x="362" y="104" class="t-sm">screens and settings as XML</text>
+      <text x="362" y="128" class="t-mono">layout/watch_while_layout</text>
+      <text x="362" y="148" class="t-mono">xml/morphe_prefs.xml</text>
+
+      <rect x="574" y="56" width="158" height="126" rx="8" class="box-app"/>
+      <text x="590" y="82" class="t-md t-b">AndroidManifest</text>
+      <text x="590" y="104" class="t-sm">package name,</text>
+      <text x="590" y="122" class="t-sm">permissions,</text>
+      <text x="590" y="140" class="t-sm">activities</text>
+    </svg>
+    <figcaption>Java and Kotlin compile to <b>dex bytecode</b>. Tools like apktool turn dex into <b>smali</b>, a readable text form of that bytecode, one instruction per line. Patches edit at this level.</figcaption>
+  </figure>
+  <p class="note">The class names are obfuscated: Google's build tool renames <code>MediaSessionCompat</code> to something like <code>ii</code>, and the next app version might call it <code>ij</code>. A patch can't just say "edit class <code>ii</code>". Step 4 shows how it finds code instead.</p>
+</section>
+
+<!-- 3 -->
+<section>
+  <span class="step">3 · Two kinds of code in a patch</span>
+  <h2>Patch code edits the app, extension code runs in it</h2>
+  <p>A patch bundle (<code>.mpp</code>) holds two separate programs, and it helps to keep them apart in your head.</p>
+  <div class="pair">
+    <div class="card patch">
+      <h3>Patch code (Kotlin)</h3>
+      <p>Runs <b>once, while patching</b>, on the device doing the patching. It never ends up in the app. Its job: find the right places in YouTube Music's bytecode and edit them, mostly by adding one-line calls into the extension.</p>
+      <p class="mono" style="font-size:.8rem;color:var(--muted)">patches/…/music/saavn/SaavnPatch.kt<br>patches/…/music/saavn/Fingerprints.kt</p>
+    </div>
+    <div class="card ext">
+      <h3>Extension code (Java)</h3>
+      <p>Normal Android code that gets <b>copied into the app</b> and runs every time you use it. It holds all the real logic: searching JioSaavn, playing audio, drawing the pill. The edited YouTube code calls it.</p>
+      <p class="mono" style="font-size:.8rem;color:var(--muted)">extensions/…/saavn/SaavnPatch.java<br>SaavnPlayback · JioSaavn · SaavnBadge</p>
+    </div>
+  </div>
+  <p>Writing the logic as ordinary Java keeps the bytecode edits tiny. Each hook in YouTube's code is a single instruction that hands over to the extension. Bytecode is hard to write by hand, and Java isn't.</p>
+</section>
+
+<!-- 4 -->
+<section>
+  <span class="step">4 · Finding code without names</span>
+  <h2>Fingerprints describe code by what it does</h2>
+  <p>A <b>fingerprint</b> is a description of a method: its parameters, its return type, the text strings it uses, the other methods it calls. The patcher checks every method in the app and keeps the one that fits.</p>
+  <p>Our fingerprints look for calls to <b>Android's own classes</b>. Android framework names like <code>android.media.session.MediaSession</code> are never scrambled, so these keep matching in future versions.</p>
+  <pre><span class="c">// Fingerprints.kt: "the method that publishes the playback state"</span>
+internal object MediaSessionSetPlaybackStateFingerprint : Fingerprint(
+    filters = listOf(
+        methodCall(
+            definingClass = "Landroid/media/session/MediaSession;",
+            name = "setPlaybackState",
+        ),
+    ),
+    <span class="c">// skip Morphe's own extension classes that make the same call</span>
+    custom = { _, classDef -> isAppClass(classDef) },
+)</pre>
+  <figure class="fig" style="margin:0">
+    <svg viewBox="0 0 760 200" role="img" aria-label="The patcher scans 72,060 classes with each fingerprint and finds one method per fingerprint">
+      <defs>
+        <marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="head"/></marker>
+      </defs>
+      <rect x="10" y="20" width="190" height="160" rx="8" class="box-app"/>
+      <text x="26" y="46" class="t-md t-b">72,060 classes</text>
+      <text x="26" y="72" class="t-mono">a.smali  aa.smali</text>
+      <text x="26" y="92" class="t-mono">daw.smali  dbn.smali</text>
+      <text x="26" y="112" class="t-mono">ii.smali  nfg.smali</text>
+      <text x="26" y="132" class="t-mono">…</text>
+      <text x="26" y="160" class="t-sm">YouTube Music 9.20.53</text>
+
+      <path d="M200,100 L262,100" class="arrow" marker-end="url(#ah2)"/>
+      <rect x="266" y="60" width="160" height="80" rx="8" class="box-patch"/>
+      <text x="282" y="90" class="t-md t-b">fingerprint</text>
+      <text x="282" y="112" class="t-sm">"calls setPlaybackState"</text>
+      <path d="M426,100 L488,100" class="arrow" marker-end="url(#ah2)"/>
+
+      <rect x="492" y="10" width="258" height="180" rx="8" class="box"/>
+      <text x="508" y="36" class="t-md t-b">Found in 9.20.53</text>
+      <text x="508" y="62" class="t-mono">setMetadata      → ii</text>
+      <text x="508" y="84" class="t-mono">setPlaybackState → ii</text>
+      <text x="508" y="106" class="t-mono">AudioTrack build → daw</text>
+      <text x="508" y="128" class="t-mono">AudioTrack volume→ dbn</text>
+      <text x="508" y="150" class="t-mono">onCreate → MusicActivity</text>
+      <text x="508" y="176" class="t-sm">5 hooks, 4 classes changed</text>
+    </svg>
+    <figcaption>If a fingerprint finds nothing, patching stops with "Failed to match the fingerprint". That happened on your phone when the JioSaavn patch was selected twice: the first copy had already rewritten the call the second copy was looking for.</figcaption>
+  </figure>
+</section>
+
+<!-- 5 -->
+<section>
+  <span class="step">5 · Editing the bytecode</span>
+  <h2>Each hook adds or swaps one instruction</h2>
+  <p>Once a method is found, the patch edits its smali. There are two moves, and this patch uses both.</p>
+  <h3>Add a call before an instruction (to watch)</h3>
+  <p>Just before YouTube publishes its playback state to Android, we insert a call that hands the same object to our extension. YouTube's own call still runs, unchanged.</p>
+  <pre><span class="c"># class ii, YouTube Music 9.20.53</span>
+<span class="add">invoke-static {p1}, Lapp/template/extension/saavn/SaavnPatch;-&gt;onSetPlaybackState(Landroid/media/session/PlaybackState;)V</span>
+invoke-virtual {p0, p1}, Landroid/media/session/MediaSession;-&gt;setPlaybackState(Landroid/media/session/PlaybackState;)V</pre>
+  <h3>Replace an instruction (to take control)</h3>
+  <p>YouTube's audio engine sets the volume of its sound output. We swap that call for our own method, which takes the same values. Our version can return 0 to mute YouTube while JioSaavn plays.</p>
+  <pre><span class="c"># class dbn (YouTube's audio sink)</span>
+<span class="del">invoke-virtual {v0, p0}, Landroid/media/AudioTrack;-&gt;setVolume(F)I</span>
+<span class="add">invoke-static  {v0, p0}, Lapp/template/extension/saavn/SaavnPatch;-&gt;setVolume(Landroid/media/AudioTrack;F)I</span></pre>
+  <p>The patch code that makes the first edit is a few lines of Kotlin:</p>
+  <pre>MediaSessionSetPlaybackStateFingerprint.let {
+    val call = it.instructionMatches.first()       <span class="c">// the setPlaybackState call</span>
+    val state = call.getInstruction&lt;FiveRegisterInstruction&gt;().registerD  <span class="c">// p1</span>
+    it.method.addInstruction(
+        call.index,                                <span class="c">// right before it</span>
+        "invoke-static { v$state }, $EXTENSION_CLASS-&gt;onSetPlaybackState(…)V",
+    )
+}</pre>
+  <p class="note"><b>Registers</b> (<code>v0</code>, <code>p0</code>, <code>p1</code>) are the bytecode's local variables. <code>p</code> registers are the method's parameters. A hook must pass along the right register, which is why the patch reads it from the matched instruction instead of guessing.</p>
+</section>
+
+<!-- 6 -->
+<section>
+  <span class="step">6 · Merging in the extension</span>
+  <h2>Our Java classes become one more dex file</h2>
+  <p>The extension is compiled ahead of time into a small file (<code>extension.mpe</code>) packed inside the <code>.mpp</code>. The patcher adds its classes to the APK as an extra dex file. Android loads every <code>classesN.dex</code> in the APK, so YouTube's code can now call ours like any other class.</p>
+  <figure class="fig" style="margin:0">
+    <svg viewBox="0 0 760 250" role="img" aria-label="YouTube's dex files with edited classes call into a new dex file holding the extension classes">
+      <defs>
+        <marker id="ah3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="head-ext"/></marker>
+      </defs>
+      <rect x="10" y="10" width="740" height="230" rx="10" class="box"/>
+      <text x="26" y="36" class="t-md t-b">Patched APK</text>
+
+      <rect x="26" y="52" width="330" height="170" rx="8" class="box-app"/>
+      <text x="42" y="76" class="t-md t-b">classes.dex … classes10.dex</text>
+      <text x="42" y="96" class="t-sm">YouTube Music's code, 4 classes edited</text>
+      <rect x="42" y="110" width="140" height="28" rx="5" class="box"/><text x="52" y="129" class="t-mono">ii</text>
+      <rect x="198" y="110" width="140" height="28" rx="5" class="box"/><text x="208" y="129" class="t-mono">daw</text>
+      <rect x="42" y="148" width="140" height="28" rx="5" class="box"/><text x="52" y="167" class="t-mono">dbn</text>
+      <rect x="198" y="148" width="140" height="28" rx="5" class="box"/><text x="208" y="167" class="t-mono">MusicActivity</text>
+      <text x="42" y="204" class="t-sm">each now contains one call into our code</text>
+
+      <rect x="430" y="52" width="304" height="170" rx="8" class="box-ext"/>
+      <text x="446" y="76" class="t-md t-b">extension dex (added)</text>
+      <text x="446" y="96" class="t-sm">app.template.extension.saavn</text>
+      <text x="446" y="124" class="t-mono">SaavnPatch     hook entry points</text>
+      <text x="446" y="146" class="t-mono">SaavnPlayback  sync and mute</text>
+      <text x="446" y="168" class="t-mono">JioSaavn       search, decrypt</text>
+      <text x="446" y="190" class="t-mono">SaavnBadge     the pill</text>
+      <text x="446" y="210" class="t-mono">TrackMatcher · SaavnSettings</text>
+
+      <path d="M182,124 C300,124 330,124 426,124" class="arrow-ext" marker-end="url(#ah3)"/>
+      <path d="M338,162 C390,162 390,146 426,146" class="arrow-ext" marker-end="url(#ah3)"/>
+    </svg>
+    <figcaption>The extension can use anything an Android app can: <code>MediaPlayer</code>, <code>HttpURLConnection</code>, views, <code>SharedPreferences</code>. It runs with YouTube Music's permissions (internet, network state, wake lock).</figcaption>
+  </figure>
+</section>
+
+<!-- 7 -->
+<section>
+  <span class="step">7 · Changing resources</span>
+  <h2>The settings switches are XML merged into Morphe's screen</h2>
+  <p>A <b>resource patch</b> edits files under <code>res/</code> instead of code. The Morphe settings screen is built from <code>res/xml/morphe_prefs.xml</code>, which the official Morphe patches create. Our bundle can't call into another bundle's patch code, so Morphe offers a hand-off file: an add-on writes <code>morphe_addon_prefs.xml</code>, and Morphe's settings patch merges it in at the end and deletes it.</p>
+  <figure class="fig" style="margin:0">
+    <svg viewBox="0 0 760 230" role="img" aria-label="Our resource patch writes morphe_addon_prefs.xml; the Morphe settings patch merges it into morphe_prefs.xml under the Player screen">
+      <defs>
+        <marker id="ah4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="head"/></marker>
+      </defs>
+      <rect x="10" y="20" width="220" height="190" rx="8" class="box-patch"/>
+      <text x="26" y="46" class="t-md t-b">v2k resource patch</text>
+      <text x="26" y="66" class="t-sm">writes</text>
+      <text x="26" y="92" class="t-mono">morphe_addon_prefs.xml</text>
+      <text x="26" y="118" class="t-mono">&lt;screen key="…player"&gt;</text>
+      <text x="26" y="138" class="t-mono">  On Wi-Fi</text>
+      <text x="26" y="158" class="t-mono">  On mobile data</text>
+      <text x="26" y="178" class="t-mono">&lt;/screen&gt;</text>
+
+      <path d="M230,115 L282,115" class="arrow" marker-end="url(#ah4)"/>
+      <rect x="286" y="60" width="190" height="110" rx="8" class="box-patch"/>
+      <text x="302" y="88" class="t-md t-b">Morphe settings patch</text>
+      <text x="302" y="110" class="t-sm">runs last (finalize step)</text>
+      <text x="302" y="132" class="t-sm">merges add-on files,</text>
+      <text x="302" y="152" class="t-sm">then deletes them</text>
+      <path d="M476,115 L528,115" class="arrow" marker-end="url(#ah4)"/>
+
+      <rect x="532" y="20" width="218" height="190" rx="8" class="box-app"/>
+      <text x="548" y="46" class="t-md t-b">morphe_prefs.xml</text>
+      <text x="548" y="72" class="t-mono">Lyrics</text>
+      <text x="548" y="92" class="t-mono">Player</text>
+      <text x="560" y="112" class="t-mono" style="fill:var(--ext)">└ JioSaavn 320 kbps</text>
+      <text x="572" y="132" class="t-mono" style="fill:var(--ext)">On Wi-Fi</text>
+      <text x="572" y="152" class="t-mono" style="fill:var(--ext)">On mobile data</text>
+      <text x="548" y="172" class="t-mono">Misc</text>
+      <text x="548" y="194" class="t-sm">what you see in the app</text>
+    </svg>
+    <figcaption>When you flip a switch, Android saves it in the app's <code>morphe_prefs</code> SharedPreferences file. The extension reads the same file before each decision, so the change applies mid-song.</figcaption>
+  </figure>
+</section>
+
+<!-- 8 -->
+<section>
+  <span class="step">8 · Changing what's on screen</span>
+  <h2>The pill is added to YouTube's view tree at run time</h2>
+  <p>Screens on Android are trees of <b>views</b>. YouTube's player page has an <code>artist</code> text view inside a horizontal row. Our hook in <code>MusicActivity.onCreate</code> hands the extension the activity, so it can look views up by their resource id and add one of its own.</p>
+  <figure class="fig" style="margin:0">
+    <svg viewBox="0 0 760 250" role="img" aria-label="Before: the artist row holds badges and the artist name. After: a High Quality pill view is added at the end of that row">
+      <text x="10" y="22" class="t-md t-b">Before</text>
+      <rect x="10" y="34" width="340" height="200" rx="8" class="box-app"/>
+      <text x="26" y="60" class="t-mono">title_and_artist_container</text>
+      <rect x="40" y="74" width="290" height="34" rx="5" class="box"/>
+      <text x="52" y="96" class="t-mono">title  "Believer"</text>
+      <rect x="40" y="120" width="290" height="96" rx="5" class="box"/>
+      <text x="52" y="142" class="t-mono">row (horizontal)</text>
+      <rect x="60" y="154" width="90" height="44" rx="4" class="box-app"/><text x="68" y="180" class="t-mono">badges</text>
+      <rect x="160" y="154" width="150" height="44" rx="4" class="box-app"/><text x="168" y="180" class="t-mono">artist</text>
+
+      <text x="410" y="22" class="t-md t-b">After, while JioSaavn plays</text>
+      <rect x="410" y="34" width="340" height="200" rx="8" class="box-app"/>
+      <text x="426" y="60" class="t-mono">title_and_artist_container</text>
+      <rect x="440" y="74" width="290" height="34" rx="5" class="box"/>
+      <text x="452" y="96" class="t-mono">title  "Believer"</text>
+      <rect x="440" y="120" width="290" height="96" rx="5" class="box"/>
+      <text x="452" y="142" class="t-mono">row (horizontal)</text>
+      <rect x="456" y="154" width="70" height="44" rx="4" class="box-app"/><text x="462" y="180" class="t-mono">badges</text>
+      <rect x="532" y="154" width="86" height="44" rx="4" class="box-app"/><text x="540" y="180" class="t-mono">artist</text>
+      <rect x="624" y="154" width="98" height="44" rx="22" class="box-ext"/><text x="634" y="180" class="t-mono">High Quality</text>
+    </svg>
+    <figcaption>The pill is a plain <code>TextView</code> with a rounded background, created in Java. Showing or hiding it is just <code>setVisibility</code>. The layout XML is never edited, so YouTube's own code that fills in the artist name keeps working.</figcaption>
+  </figure>
+  <pre><span class="c">// SaavnBadge.java (shortened)</span>
+View artist = container.findViewById(id(activity, "artist"));
+LinearLayout row = (LinearLayout) artist.getParent();
+TextView pill = new TextView(activity);
+pill.setText("High Quality");
+row.addView(pill, row.indexOfChild(artist) + 1, params);</pre>
+</section>
+
+<!-- 9 -->
+<section>
+  <span class="step">9 · Changing behaviour</span>
+  <h2>What happens when a song starts</h2>
+  <p>The hooks are how the extension learns what YouTube is doing. From there it's ordinary app logic. Read top to bottom:</p>
+  <figure class="fig" style="margin:0">
+    <svg viewBox="0 0 760 430" role="img" aria-label="Sequence: YouTube publishes metadata, the extension searches JioSaavn, starts a MediaPlayer, follows YouTube's playback state, and mutes YouTube's AudioTrack once in sync">
+      <defs>
+        <marker id="ae" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="head-ext"/></marker>
+        <marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="head-app"/></marker>
+      </defs>
+      <!-- lanes -->
+      <rect x="20" y="10" width="170" height="40" rx="6" class="box-app"/><text x="36" y="35" class="t-md t-b">YouTube Music</text>
+      <rect x="300" y="10" width="170" height="40" rx="6" class="box-ext"/><text x="316" y="35" class="t-md t-b">Extension</text>
+      <rect x="580" y="10" width="160" height="40" rx="6" class="box"/><text x="596" y="35" class="t-md t-b">JioSaavn</text>
+      <line x1="105" y1="50" x2="105" y2="420" class="arrow dash"/>
+      <line x1="385" y1="50" x2="385" y2="420" class="arrow dash"/>
+      <line x1="660" y1="50" x2="660" y2="420" class="arrow dash"/>
+
+      <path d="M105,82 L380,82" class="arrow-app" marker-end="url(#aa)"/>
+      <text x="115" y="74" class="t-mono">setMetadata: "Believer", 3:24</text>
+
+      <path d="M385,122 L655,122" class="arrow-ext" marker-end="url(#ae)"/>
+      <text x="395" y="114" class="t-mono">search "believer imagine dragons"</text>
+      <path d="M660,152 L390,152" class="arrow" marker-end="url(#ae)"/>
+      <text x="470" y="146" class="t-mono">match, encrypted link</text>
+      <text x="395" y="176" class="t-sm">decrypt, swap _96 → _320, length within 2 s</text>
+
+      <path d="M385,212 L655,212" class="arrow-ext" marker-end="url(#ae)"/>
+      <text x="395" y="204" class="t-mono">MediaPlayer streams _320.mp4</text>
+
+      <path d="M105,252 L380,252" class="arrow-app" marker-end="url(#aa)"/>
+      <text x="115" y="244" class="t-mono">setPlaybackState: playing, 0:41</text>
+      <text x="395" y="276" class="t-sm">seek JioSaavn copy to 0:41, start</text>
+
+      <path d="M380,312 L110,312" class="arrow-ext" marker-end="url(#ae)"/>
+      <text x="130" y="304" class="t-mono">setVolume → 0 (YouTube muted)</text>
+      <text x="395" y="336" class="t-sm">show "High Quality" pill</text>
+
+      <path d="M105,372 L380,372" class="arrow-app" marker-end="url(#aa)"/>
+      <text x="115" y="364" class="t-mono">pause / seek / next song</text>
+      <text x="395" y="396" class="t-sm">follow it; on any problem, unmute YouTube</text>
+    </svg>
+    <figcaption>YouTube's player stays in charge of the queue, the seek bar and the notification. The extension only follows its clock and decides whose sound you hear.</figcaption>
+  </figure>
+  <ul>
+    <li>Every 0.5 s while playing, the extension compares the two positions and re-seeks JioSaavn's copy if it drifts more than 0.3 s.</li>
+    <li>YouTube's audio comes back on no match, a stall, a load error, casting, or the switch being off for this connection.</li>
+    <li>Every hook is wrapped in <code>try/catch</code>, so a bug in the extension falls back to normal YouTube playback instead of crashing the app.</li>
+  </ul>
+</section>
+
+<!-- 10 -->
+<section>
+  <span class="step">10 · Repack and sign</span>
+  <h2>Why the patched app needs its own signature</h2>
+  <p>Every APK is signed, and Android only installs an update if the signature matches the installed app. Editing the APK breaks Google's signature, so the patcher signs the result with a key of its own (Morphe Manager keeps yours). Three consequences:</p>
+  <ul>
+    <li>A patched app can't update over the Play Store version, so Morphe renames the package to <code>app.morphe.android.apps.youtube.music</code> and both can be installed side by side.</li>
+    <li>Google sign-in checks the signature too. Morphe's GmsCore support patch routes it through MicroG instead.</li>
+    <li>To change a patch, you patch again from the original APK. You can't install a patched build signed with a different key over the one you have without uninstalling it first.</li>
+  </ul>
+</section>
+
+<!-- 11 -->
+<section>
+  <span class="step">11 · Try it yourself</span>
+  <h2>Where to look in this repo</h2>
+  <ul>
+    <li><code>patches/src/main/kotlin/…/music/saavn/Fingerprints.kt</code>: the five fingerprints.</li>
+    <li><code>patches/src/main/kotlin/…/music/saavn/SaavnPatch.kt</code>: the bytecode edits and the settings XML.</li>
+    <li><code>extensions/extension/src/main/java/…/saavn/</code>: everything that runs inside the app.</li>
+    <li><code>./gradlew buildAndroid</code> builds <code>patches/build/libs/patches-*.mpp</code>.</li>
+    <li><code>apktool d patched.apk</code>, then search the smali for <code>extension/saavn</code> to see every hook in place.</li>
+    <li><code>adb logcat -s YTMusicHQ</code> shows the extension at work on the phone.</li>
+  </ul>
+</section>
+
+<!-- Glossary -->
+<section>
+  <span class="step">Glossary</span>
+  <h2>Words used on this page</h2>
+  <dl class="glossary">
+    <dt>APK</dt><dd>The Android app file: a zip of dex code, resources and the manifest.</dd>
+    <dt>dex</dt><dd>Android's compiled bytecode format. An app can have several dex files.</dd>
+    <dt>smali</dt><dd>A readable text form of dex bytecode. Patches write their edits in it.</dd>
+    <dt>obfuscation</dt><dd>Renaming classes and methods to short meaningless names. It changes between app versions.</dd>
+    <dt>fingerprint</dt><dd>A description of a method by its shape and behaviour, used to find it without its name.</dd>
+    <dt>hook</dt><dd>An instruction inserted into the app that calls the extension.</dd>
+    <dt>extension</dt><dd>Java code compiled separately and merged into the app as extra dex.</dd>
+    <dt>register</dt><dd>A slot holding a value in bytecode: <code>v0</code> locals, <code>p0</code> parameters.</dd>
+    <dt>.mpp</dt><dd>A Morphe patch bundle: the patch code plus its extension, as one file.</dd>
+    <dt>resource patch</dt><dd>A patch that edits XML and other files under <code>res/</code> instead of code.</dd>
+  </dl>
+</section>
+
+</main>

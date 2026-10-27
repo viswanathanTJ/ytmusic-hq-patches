@@ -60,6 +60,12 @@ Requires the official **Morphe patches** in the same patching run: they provide 
 
 The former **Always high audio quality** patch is kept on the [`always-high-audio-quality`](https://github.com/viswanathanTJ/ytmusic-hq-patches/tree/always-high-audio-quality) branch.
 
+### 📚 How it works
+
+Two illustrated guides, as HTML pages in [`docs/`](docs/) (download and open in a browser):
+- [`morphe-engineering.html`](docs/morphe-engineering.html): how a patch project is built into an `.mpp`, released, and applied by Morphe Manager and the patcher.
+- [`morphe-patch-explained.html`](docs/morphe-patch-explained.html): for beginners, how the JioSaavn patch finds and edits YouTube Music's code, merges its own, and changes the screen.
+
 See the [Morphe documentation](https://github.com/MorpheApp/morphe-documentation) for more information.
 
 ## 📜 License

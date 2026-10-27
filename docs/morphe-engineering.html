@@ -1,0 +1,568 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Inside Morphe</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Source+Sans+3:ital,wght@0,400;0,600;1,400&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: one reading column. Colour encodes where code lives: blue = your repo, amber = build & release, teal = Morphe tools, red = the target app. */
+:root {
+  --bg: #f5f6f8;
+  --surface: #ffffff;
+  --fg: #1a2029;
+  --muted: #5a6575;
+  --line: #d4d9e1;
+  --repo: #2f5fb3;  --repo-soft: #e6eefb;
+  --build: #b26a00; --build-soft: #fdf1dd;
+  --tool: #0b7d72;  --tool-soft: #e0f3f0;
+  --app: #c4302b;   --app-soft: #fbe9e8;
+  --code-bg: #eef1f5;
+  --font-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11151b; --surface: #181e26; --fg: #e3e8ef; --muted: #9aa5b5; --line: #2c3542;
+    --repo: #7fa8f0; --repo-soft: #1a2740; --build: #f0b04a; --build-soft: #3a2c12;
+    --tool: #4fd1bf; --tool-soft: #123430; --app: #ff7a72; --app-soft: #3a1f1d; --code-bg: #0e1217;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11151b; --surface: #181e26; --fg: #e3e8ef; --muted: #9aa5b5; --line: #2c3542;
+  --repo: #7fa8f0; --repo-soft: #1a2740; --build: #f0b04a; --build-soft: #3a2c12;
+  --tool: #4fd1bf; --tool-soft: #123430; --app: #ff7a72; --app-soft: #3a1f1d; --code-bg: #0e1217;
+  color-scheme: dark;
+}
+body { margin: 0; background: var(--bg); color: var(--fg); font: 400 17px/1.6 var(--font-body); }
+.page {
+  max-width: 840px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 48px 72px;
+  display: flex; flex-direction: column; gap: 56px;
+}
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(2rem, 5vw, 2.9rem); font-weight: 700; letter-spacing: -0.02em; }
+h2 { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.01em; }
+h3 { font-size: 1.1rem; font-weight: 600; }
+p { margin: 0; max-width: 66ch; }
+section { display: flex; flex-direction: column; gap: 16px; }
+.step { font: 600 0.75rem/1 var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.lede { font-size: 1.15rem; color: var(--muted); max-width: 62ch; }
+code, .mono { font-family: var(--font-mono); font-size: 0.86em; }
+:not(pre) > code { background: var(--code-bg); padding: 0.1em 0.35em; border-radius: 4px; overflow-wrap: anywhere; }
+pre { margin: 0; background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; overflow-x: auto; font: 400 0.8rem/1.6 var(--font-mono); }
+pre .c { color: var(--muted); }
+pre .k { color: var(--repo); font-weight: 600; }
+ul, ol { margin: 0; padding-left: 1.3em; max-width: 66ch; display: flex; flex-direction: column; gap: 6px; }
+.legend { display: flex; flex-wrap: wrap; gap: 10px 20px; font-size: 0.95rem; }
+.legend span { display: inline-flex; align-items: center; gap: 8px; }
+.sw { width: 14px; height: 14px; border-radius: 3px; border: 2px solid; flex: none; }
+.sw.repo { background: var(--repo-soft); border-color: var(--repo); }
+.sw.build { background: var(--build-soft); border-color: var(--build); }
+.sw.tool { background: var(--tool-soft); border-color: var(--tool); }
+.sw.app { background: var(--app-soft); border-color: var(--app); }
+
+.fig { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; overflow-x: auto; }
+.fig svg { display: block; width: 100%; min-width: 640px; height: auto; }
+figcaption { font-size: 0.9rem; color: var(--muted); margin-top: 10px; max-width: 72ch; }
+svg text { font-family: var(--font-body); fill: var(--fg); }
+svg .sm { font-size: 12px; fill: var(--muted); }
+svg .md { font-size: 14px; }
+svg .b { font-weight: 600; }
+svg .mono { font-family: var(--font-mono); font-size: 11.5px; }
+svg .box { fill: var(--surface); stroke: var(--line); stroke-width: 1.5; }
+svg .repo { fill: var(--repo-soft); stroke: var(--repo); stroke-width: 2; }
+svg .build { fill: var(--build-soft); stroke: var(--build); stroke-width: 2; }
+svg .tool { fill: var(--tool-soft); stroke: var(--tool); stroke-width: 2; }
+svg .app { fill: var(--app-soft); stroke: var(--app); stroke-width: 2; }
+svg .ln { stroke: var(--muted); stroke-width: 2; fill: none; }
+svg .dash { stroke-dasharray: 5 4; }
+svg .hd { fill: var(--muted); }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-top: 4px solid; border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.card.repo { border-top-color: var(--repo); } .card.build { border-top-color: var(--build); }
+.card.tool { border-top-color: var(--tool); } .card.app { border-top-color: var(--app); }
+.card p { font-size: 0.95rem; }
+.card .ver { font: 600 0.78rem/1.3 var(--font-mono); color: var(--muted); }
+.tbl { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; background: var(--code-bg); }
+tr:last-child td { border-bottom: 0; }
+td code { white-space: nowrap; }
+.note { border-left: 3px solid var(--build); padding: 4px 0 4px 14px; color: var(--muted); max-width: 66ch; }
+.glossary { display: grid; grid-template-columns: max-content 1fr; gap: 10px 20px; margin: 0; }
+.glossary dt { font-family: var(--font-mono); font-size: 0.9rem; font-weight: 600; }
+.glossary dd { margin: 0; color: var(--muted); min-width: 0; }
+@media (max-width: 520px) { .glossary { grid-template-columns: 1fr; gap: 2px; } .glossary dd { margin-bottom: 10px; } }
+</style>
+
+<main class="page">
+
+<header style="display:flex;flex-direction:column;gap:16px">
+  <span class="step">Morphe engineering · worked example: ytmusic-hq-patches (v2k patches)</span>
+  <h1>Inside Morphe: from a Kotlin file to a patched app</h1>
+  <p class="lede">How a patch project is set up, what <code>./gradlew buildAndroid</code> produces, how a release reaches Morphe Manager, and what Manager and the patcher do with it on your phone. Every example comes from the <code>ytmusic-hq-patches</code> repo.</p>
+  <div class="legend" aria-label="Colour key used in every diagram">
+    <span><i class="sw repo"></i>Your patch repo</span>
+    <span><i class="sw build"></i>Build &amp; release</span>
+    <span><i class="sw tool"></i>Morphe tools</span>
+    <span><i class="sw app"></i>The app being patched</span>
+  </div>
+</header>
+
+<!-- 1 -->
+<section>
+  <span class="step">1 · The whole system</span>
+  <h2>Five stops from source code to an installed app</h2>
+  <figure class="fig">
+    <svg viewBox="0 0 800 250" role="img" aria-label="Repo, Gradle build, GitHub release, Morphe Manager with the patcher, patched APK">
+      <defs><marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="hd"/></marker></defs>
+      <rect x="10" y="40" width="140" height="120" rx="8" class="repo"/>
+      <text x="24" y="66" class="md b">Patch repo</text>
+      <text x="24" y="88" class="sm">Kotlin patches</text>
+      <text x="24" y="106" class="sm">Java extension</text>
+      <text x="24" y="124" class="sm">Gradle config</text>
+      <text x="24" y="148" class="mono">ytmusic-hq-patches</text>
+
+      <path d="M150,100 L172,100" class="ln" marker-end="url(#a1)"/>
+      <rect x="176" y="40" width="140" height="120" rx="8" class="build"/>
+      <text x="190" y="66" class="md b">Gradle build</text>
+      <text x="190" y="88" class="sm">Morphe Gradle plugin</text>
+      <text x="190" y="106" class="sm">compile + dex + zip</text>
+      <text x="190" y="148" class="mono">patches-1.0.0.mpp</text>
+
+      <path d="M316,100 L338,100" class="ln" marker-end="url(#a1)"/>
+      <rect x="342" y="40" width="140" height="120" rx="8" class="build"/>
+      <text x="356" y="66" class="md b">GitHub release</text>
+      <text x="356" y="88" class="sm">semantic-release</text>
+      <text x="356" y="106" class="sm">.mpp asset +</text>
+      <text x="356" y="124" class="sm">patches-bundle.json</text>
+      <text x="356" y="148" class="mono">v1.0.0</text>
+
+      <path d="M482,100 L504,100" class="ln" marker-end="url(#a1)"/>
+      <rect x="508" y="20" width="150" height="160" rx="8" class="tool"/>
+      <text x="522" y="46" class="md b">Morphe Manager</text>
+      <text x="522" y="68" class="sm">sources, app, patch list</text>
+      <rect x="520" y="86" width="126" height="78" rx="6" class="box"/>
+      <text x="532" y="110" class="md b">patcher</text>
+      <text x="532" y="130" class="sm">library inside</text>
+      <text x="532" y="148" class="sm">Manager</text>
+
+      <path d="M658,100 L680,100" class="ln" marker-end="url(#a1)"/>
+      <rect x="684" y="40" width="106" height="120" rx="8" class="app"/>
+      <text x="696" y="66" class="md b">Patched</text>
+      <text x="696" y="84" class="md b">APK</text>
+      <text x="696" y="108" class="sm">signed with</text>
+      <text x="696" y="126" class="sm">your key</text>
+
+      <rect x="508" y="196" width="150" height="44" rx="8" class="app"/>
+      <text x="522" y="222" class="sm">YouTube Music APK in</text>
+      <path d="M583,196 L583,184" class="ln" marker-end="url(#a1)"/>
+    </svg>
+    <figcaption>Nothing in your repo ever touches the app directly. Your repo produces a bundle; Morphe's tools apply it. Morphe Desktop and the CLI can stand in for Manager at stop four, and they run the same patcher library.</figcaption>
+  </figure>
+</section>
+
+<!-- 2 -->
+<section>
+  <span class="step">2 · Who's who</span>
+  <h2>The Morphe projects a patch developer touches</h2>
+  <div class="grid">
+    <div class="card tool"><h3>morphe-patcher</h3><span class="ver">library · 2.0.0 (Manager ships 2.0.1)</span><p>The engine. Loads bundles, finds code with fingerprints, edits dex and resources, rebuilds the APK. Your patches are written against its API.</p></div>
+    <div class="card build"><h3>Morphe Gradle plugin</h3><span class="ver">app.morphe.patches · 2.0.0</span><p>Turns a normal Gradle project into a patch project: adds the patcher dependency, builds the extension, and packs everything into an <code>.mpp</code>.</p></div>
+    <div class="card repo"><h3>morphe-patches-template</h3><span class="ver">GitHub template repo</span><p>The starting point your repo was created from: project layout, release workflow, README generator.</p></div>
+    <div class="card tool"><h3>Morphe Patches</h3><span class="ver">official bundle · 1.48.0</span><p>Morphe's own patches: settings screen, ads, GmsCore support, package rename. Your bundle runs next to it in the same patching run.</p></div>
+    <div class="card tool"><h3>Morphe Manager</h3><span class="ver">Android app · 2.2.0</span><p>Patches on the phone: manages bundle sources, picks the APK, shows compatible patches, patches, signs, installs.</p></div>
+    <div class="card tool"><h3>Morphe Desktop / CLI</h3><span class="ver">morphe-desktop · 1.19.1</span><p>The same flow on a computer. Handy for development: one command patches an APK and reports which patches failed.</p></div>
+  </div>
+</section>
+
+<!-- 3 -->
+<section>
+  <span class="step">3 · Creating a patch project</span>
+  <h2>A Gradle project with two modules</h2>
+  <p>A patch repo is an ordinary Gradle build. The plugin, applied once in <code>settings.gradle.kts</code>, sets up both modules.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 800 430" role="img" aria-label="Folder tree of ytmusic-hq-patches with what each file does">
+      <rect x="10" y="10" width="380" height="410" rx="8" class="repo"/>
+      <text x="26" y="38" class="md b">ytmusic-hq-patches/</text>
+      <text x="40" y="66" class="mono">settings.gradle.kts</text>
+      <text x="40" y="90" class="mono">gradle.properties</text>
+      <text x="40" y="114" class="mono">gradle/libs.versions.toml</text>
+      <text x="40" y="146" class="mono">patches/</text>
+      <text x="56" y="168" class="mono">build.gradle.kts</text>
+      <text x="56" y="190" class="mono">src/main/kotlin/app/template/</text>
+      <text x="72" y="212" class="mono">patches/music/saavn/*.kt</text>
+      <text x="72" y="234" class="mono">patches/shared/Constants.kt</text>
+      <text x="56" y="256" class="mono">src/main/kotlin/util/PatchListGenerator.kt</text>
+      <text x="40" y="288" class="mono">extensions/extension/</text>
+      <text x="56" y="310" class="mono">build.gradle.kts</text>
+      <text x="56" y="332" class="mono">src/main/java/…/saavn/*.java</text>
+      <text x="40" y="364" class="mono">.github/workflows/release.yml</text>
+      <text x="40" y="386" class="mono">.releaserc</text>
+      <text x="40" y="408" class="mono">patches-list.json · patches-bundle.json</text>
+
+      <g class="sm">
+        <text x="410" y="66">applies app.morphe.patches; GitHub Packages login</text>
+        <text x="410" y="90">version = 1.0.0 (semantic-release bumps it)</text>
+        <text x="410" y="114">morphe-patcher 2.0.0, smali, gson</text>
+        <text x="410" y="168">about { name = "v2k patches", author, license }</text>
+        <text x="410" y="212">the patches and fingerprints (run while patching)</text>
+        <text x="410" y="234">Compatibility: package name and app versions</text>
+        <text x="410" y="256">writes patches-list.json at release time</text>
+        <text x="410" y="310">extension { name = "extensions/extension.mpe" }</text>
+        <text x="410" y="332">code copied into the app (runs inside it)</text>
+        <text x="410" y="364">CI: build and publish on every push</text>
+        <text x="410" y="386">semantic-release rules: which commit makes which version</text>
+        <text x="410" y="408">generated on release, read by Manager</text>
+      </g>
+    </svg>
+  </figure>
+  <pre><span class="c">// settings.gradle.kts: the plugin comes from Morphe's GitHub Packages registry,</span>
+<span class="c">// which needs a GitHub token with read:packages even though it's public.</span>
+pluginManagement {
+    repositories {
+        maven {
+            url = uri("https://maven.pkg.github.com/MorpheApp/registry")
+            credentials {
+                username = providers.gradleProperty("gpr.user").orNull ?: System.getenv("GITHUB_ACTOR")
+                password = providers.gradleProperty("gpr.key").orNull ?: System.getenv("GITHUB_TOKEN")
+            }
+        }
+    }
+}
+plugins { id("app.morphe.patches") version "2.0.0" }</pre>
+</section>
+
+<!-- 4 -->
+<section>
+  <span class="step">4 · Anatomy of a patch</span>
+  <h2>A patch is a Kotlin value built with a small DSL</h2>
+  <p>Each patch is a top-level <code>val</code>. The patcher finds them by scanning the bundle, so there's no registry to update.</p>
+  <pre><span class="k">val</span> saavn320Patch = bytecodePatch(
+    name = "JioSaavn 320 kbps",          <span class="c">// shown in Manager; no name = hidden helper patch</span>
+    description = "Plays JioSaavn's 320 kbps AAC copy …",
+    default = true,                       <span class="c">// pre-ticked in Manager</span>
+) {
+    compatibleWith(COMPATIBILITY_YOUTUBE_MUSIC)   <span class="c">// which app and versions</span>
+    dependsOn(saavnSettingsPatch)                 <span class="c">// runs first, pulled in automatically</span>
+    extendWith("extensions/extension.mpe")        <span class="c">// merge our Java classes into the app</span>
+
+    execute {                                     <span class="c">// the actual edits</span>
+        MediaSessionSetPlaybackStateFingerprint.method.addInstruction(…)
+        AudioTrackSetVolumeFingerprint.method.replaceInstruction(…)
+    }
+}</pre>
+  <div class="tbl"><table>
+    <tr><th>Building block</th><th>What it does</th><th>In this repo</th></tr>
+    <tr><td><code>bytecodePatch</code></td><td>Edits dex code: find methods, add, replace or remove instructions, add classes.</td><td>JioSaavn 320 kbps</td></tr>
+    <tr><td><code>resourcePatch</code></td><td>Edits decoded resources and files: XML layouts, strings, any file in the APK.</td><td><code>saavnSettingsPatch</code> writes <code>morphe_addon_prefs.xml</code></td></tr>
+    <tr><td><code>rawResourcePatch</code></td><td>Like a resource patch, without decoding the resource table. Faster when only plain files change.</td><td>not used</td></tr>
+    <tr><td><code>Fingerprint</code></td><td>Describes a method (types, strings, calls) so it can be found in obfuscated code.</td><td>5, all keyed on Android framework calls</td></tr>
+    <tr><td><code>dependsOn</code></td><td>Declares patches that must run first. They're applied even if not ticked.</td><td>settings XML before the bytecode hooks</td></tr>
+    <tr><td><code>extendWith</code></td><td>Names a compiled extension inside the bundle to merge into the app's dex.</td><td><code>extensions/extension.mpe</code></td></tr>
+    <tr><td><code>execute</code> / <code>finalize</code></td><td><code>execute</code> runs in dependency order. <code>finalize</code> runs after every patch's <code>execute</code>, for work that needs everyone else's results.</td><td>only <code>execute</code>; Morphe's settings patch uses <code>finalize</code></td></tr>
+    <tr><td><code>Compatibility</code></td><td>Package name plus <code>AppTarget</code> versions. Manager hides patches that don't fit the chosen APK.</td><td>YouTube Music 9.20.53, plus any version marked experimental</td></tr>
+  </table></div>
+</section>
+
+<!-- 5 -->
+<section>
+  <span class="step">5 · Building the bundle</span>
+  <h2><code>./gradlew buildAndroid</code> makes one <code>.mpp</code> file</h2>
+  <p>The <code>.mpp</code> is a jar (a zip) holding the patch code twice and the extension once. This is the real file listing of <code>patches-1.0.0-dev.2.mpp</code>, trimmed:</p>
+  <figure class="fig">
+    <svg viewBox="0 0 800 330" role="img" aria-label="Kotlin patches compile to JVM classes and to classes.dex; the Java extension compiles to extension.mpe; all three plus a manifest are zipped into the .mpp">
+      <defs><marker id="a5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="hd"/></marker></defs>
+      <rect x="10" y="30" width="190" height="110" rx="8" class="repo"/>
+      <text x="24" y="56" class="md b">patches/ (Kotlin)</text>
+      <text x="24" y="78" class="sm">SaavnPatch.kt</text>
+      <text x="24" y="96" class="sm">Fingerprints.kt</text>
+      <text x="24" y="114" class="sm">Constants.kt</text>
+
+      <rect x="10" y="190" width="190" height="110" rx="8" class="repo"/>
+      <text x="24" y="216" class="md b">extensions/ (Java)</text>
+      <text x="24" y="238" class="sm">an Android library:</text>
+      <text x="24" y="256" class="sm">SaavnPatch.java, …</text>
+
+      <path d="M200,62 L262,62" class="ln" marker-end="url(#a5)"/>
+      <path d="M200,110 L262,110" class="ln" marker-end="url(#a5)"/>
+      <path d="M200,245 L262,245" class="ln" marker-end="url(#a5)"/>
+      <rect x="266" y="40" width="160" height="40" rx="6" class="build"/><text x="278" y="65" class="sm">kotlinc → .class (JVM)</text>
+      <rect x="266" y="90" width="160" height="40" rx="6" class="build"/><text x="278" y="115" class="sm">kotlinc + d8 → dex</text>
+      <rect x="266" y="225" width="160" height="40" rx="6" class="build"/><text x="278" y="250" class="sm">javac + d8 → dex</text>
+
+      <path d="M426,60 L478,60" class="ln" marker-end="url(#a5)"/>
+      <path d="M426,110 L478,110" class="ln" marker-end="url(#a5)"/>
+      <path d="M426,245 L478,245" class="ln" marker-end="url(#a5)"/>
+
+      <rect x="482" y="10" width="308" height="310" rx="8" class="build"/>
+      <text x="496" y="36" class="md b">patches-1.0.0.mpp (a zip)</text>
+      <text x="496" y="62" class="mono">app/template/patches/**/*.class</text>
+      <text x="496" y="80" class="sm">for Morphe Desktop and the CLI (JVM)</text>
+      <text x="496" y="110" class="mono">classes.dex             30 KB</text>
+      <text x="496" y="128" class="sm">the same patches, for Manager (Android)</text>
+      <text x="496" y="160" class="mono">extensions/extension.mpe 2.3 MB</text>
+      <text x="496" y="178" class="sm">a plain dex file, merged into the app</text>
+      <text x="496" y="210" class="mono">META-INF/MANIFEST.MF</text>
+      <text x="496" y="228" class="sm">Name: v2k patches</text>
+      <text x="496" y="246" class="sm">Version: 1.0.0</text>
+      <text x="496" y="264" class="sm">Patcher-Version: 2.0.0</text>
+      <text x="496" y="282" class="sm">Author, Source, License</text>
+      <text x="496" y="308" class="mono">util/*.class  (patch list tool)</text>
+    </svg>
+    <figcaption>Why the patch code is in there twice: a computer runs Java bytecode (<code>.class</code>), Android runs dex. The patcher has a loader for each, <code>loadPatchesFromJar</code> and <code>loadPatchesFromDex</code>, so one bundle works in both Desktop and Manager.</figcaption>
+  </figure>
+  <p class="note">Patch code and extension code are compiled separately and never call each other at build time. The only link between them is text: the patch writes a smali call like <code>Lapp/template/extension/saavn/SaavnPatch;-&gt;setVolume(…)</code> into the app, and that class must exist in <code>extension.mpe</code>. A typo there builds fine and crashes the patched app.</p>
+</section>
+
+<!-- 6 -->
+<section>
+  <span class="step">6 · Releasing</span>
+  <h2>A commit message decides the version</h2>
+  <p>The template's <code>release.yml</code> runs <a href="https://semantic-release.gitbook.io/">semantic-release</a> on every push. It reads commit messages since the last release and decides whether there is one.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 800 260" role="img" aria-label="Push to dev or main, GitHub Actions runs semantic-release, which bumps the version, builds, generates the patch list and bundle json, commits them, and publishes a GitHub release with the mpp">
+      <defs><marker id="a6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="hd"/></marker></defs>
+      <rect x="10" y="20" width="150" height="100" rx="8" class="repo"/>
+      <text x="24" y="46" class="md b">git push</text>
+      <text x="24" y="70" class="mono">feat: …  → 1.1.0</text>
+      <text x="24" y="88" class="mono">fix: …   → 1.0.1</text>
+      <text x="24" y="106" class="mono">chore: … → none</text>
+
+      <path d="M160,70 L192,70" class="ln" marker-end="url(#a6)"/>
+      <rect x="196" y="10" width="400" height="240" rx="8" class="build"/>
+      <text x="210" y="36" class="md b">GitHub Actions · release.yml · semantic-release</text>
+      <text x="210" y="64" class="mono">1. commit-analyzer      pick the next version</text>
+      <text x="210" y="88" class="mono">2. gradle plugin        set version, buildAndroid</text>
+      <text x="210" y="112" class="mono">3. generatePatchesList  patches-list.json</text>
+      <text x="210" y="136" class="mono">4. README generator     patch table in README</text>
+      <text x="210" y="160" class="mono">5. @MorpheApp/changelog patches-bundle.json</text>
+      <text x="210" y="184" class="mono">6. git                  "chore: Release vX [skip ci]"</text>
+      <text x="210" y="208" class="mono">7. github               release + .mpp asset</text>
+      <text x="210" y="232" class="mono">8. backmerge            main → dev</text>
+
+      <path d="M596,130 L628,130" class="ln" marker-end="url(#a6)"/>
+      <rect x="632" y="30" width="158" height="96" rx="8" class="tool"/>
+      <text x="644" y="56" class="md b">dev branch</text>
+      <text x="644" y="78" class="sm">pre-release</text>
+      <text x="644" y="100" class="mono">v1.0.0-dev.3</text>
+      <rect x="632" y="140" width="158" height="96" rx="8" class="tool"/>
+      <text x="644" y="166" class="md b">main branch</text>
+      <text x="644" y="188" class="sm">stable "Latest"</text>
+      <text x="644" y="210" class="mono">v1.0.0</text>
+    </svg>
+  </figure>
+  <p>Manager doesn't scan releases. It reads <code>patches-bundle.json</code> from the repo, which the release keeps pointing at the newest <code>.mpp</code>:</p>
+  <pre>{
+  "version": "1.0.0",
+  "download_url": "https://github.com/viswanathanTJ/ytmusic-hq-patches/releases/download/v1.0.0/patches-1.0.0.mpp",
+  "created_at": "2026-10-27T14:18:24",
+  "description": "## 1.0.0 …release notes…"
+}</pre>
+  <p class="note">The release commit ends in <code>[skip ci]</code> so it doesn't trigger itself. If that commit lands on <code>main</code> by fast-forward, nothing runs, and the release has to be started by hand (<code>gh workflow run Release --ref main</code>). That is how v1.0.0 was published.</p>
+</section>
+
+<!-- 7 -->
+<section>
+  <span class="step">7 · Morphe Manager</span>
+  <h2>What happens when you tap "Patch"</h2>
+  <figure class="fig">
+    <svg viewBox="0 0 800 220" role="img" aria-label="Manager steps: sources, choose APK, filter by compatibility, select patches, patch, sign, install">
+      <defs><marker id="a7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="hd"/></marker></defs>
+      <g>
+        <rect x="10" y="30" width="100" height="160" rx="8" class="tool"/>
+        <text x="20" y="56" class="md b">Sources</text>
+        <text x="20" y="78" class="sm">GitHub repo</text>
+        <text x="20" y="96" class="sm">(bundle json)</text>
+        <text x="20" y="114" class="sm">or local .mpp</text>
+        <text x="20" y="140" class="sm">Morphe 1.48.0</text>
+        <text x="20" y="158" class="sm">v2k 1.0.0</text>
+      </g>
+      <path d="M110,110 L122,110" class="ln" marker-end="url(#a7)"/>
+      <rect x="126" y="30" width="100" height="160" rx="8" class="app"/>
+      <text x="136" y="56" class="md b">App</text>
+      <text x="136" y="78" class="sm">original APK</text>
+      <text x="136" y="96" class="sm">from Google</text>
+      <text x="136" y="140" class="sm">package +</text>
+      <text x="136" y="158" class="sm">version read</text>
+      <path d="M226,110 L238,110" class="ln" marker-end="url(#a7)"/>
+      <rect x="242" y="30" width="100" height="160" rx="8" class="tool"/>
+      <text x="252" y="56" class="md b">Filter</text>
+      <text x="252" y="78" class="sm">keep patches</text>
+      <text x="252" y="96" class="sm">whose</text>
+      <text x="252" y="114" class="sm">Compatibility</text>
+      <text x="252" y="132" class="sm">fits</text>
+      <path d="M342,110 L354,110" class="ln" marker-end="url(#a7)"/>
+      <rect x="358" y="30" width="100" height="160" rx="8" class="tool"/>
+      <text x="368" y="56" class="md b">Select</text>
+      <text x="368" y="78" class="sm">default = true</text>
+      <text x="368" y="96" class="sm">pre-ticked;</text>
+      <text x="368" y="114" class="sm">options set</text>
+      <text x="368" y="140" class="sm">51 patches</text>
+      <text x="368" y="158" class="sm">this time</text>
+      <path d="M458,110 L470,110" class="ln" marker-end="url(#a7)"/>
+      <rect x="474" y="30" width="100" height="160" rx="8" class="tool"/>
+      <text x="484" y="56" class="md b">Patch</text>
+      <text x="484" y="78" class="sm">the patcher</text>
+      <text x="484" y="96" class="sm">(section 8)</text>
+      <path d="M574,110 L586,110" class="ln" marker-end="url(#a7)"/>
+      <rect x="590" y="30" width="90" height="160" rx="8" class="tool"/>
+      <text x="600" y="56" class="md b">Sign</text>
+      <text x="600" y="78" class="sm">Manager's</text>
+      <text x="600" y="96" class="sm">keystore</text>
+      <path d="M680,110 L692,110" class="ln" marker-end="url(#a7)"/>
+      <rect x="696" y="30" width="94" height="160" rx="8" class="app"/>
+      <text x="706" y="56" class="md b">Install</text>
+      <text x="706" y="78" class="sm">as app.morphe</text>
+      <text x="706" y="96" class="sm">.android.apps</text>
+      <text x="706" y="114" class="sm">.youtube.music</text>
+    </svg>
+    <figcaption>Each bundle's patch list comes from loading its <code>classes.dex</code> on the phone. Every selected patch from every source goes into one patching run, which is how a third-party bundle can extend what the official one builds.</figcaption>
+  </figure>
+  <ul>
+    <li><b>Signing.</b> Editing the APK breaks Google's signature. Manager re-signs with a key it keeps, and Android only installs updates signed with the same key, so always patch updates in the same Manager.</li>
+    <li><b>Package rename.</b> Morphe's patches rename the app so it can sit next to the Play Store version. Sign-in goes through GmsCore (MicroG) because Google's own Play services would reject the new signature.</li>
+    <li><b>Private repos.</b> Manager doesn't sign in to GitHub when it fetches <code>patches-bundle.json</code> and the <code>.mpp</code>, so a private repo only works as a downloaded local file.</li>
+  </ul>
+</section>
+
+<!-- 8 -->
+<section>
+  <span class="step">8 · Inside the patcher</span>
+  <h2>One patching run, step by step</h2>
+  <p>The right-hand column is real output from patching YouTube Music 9.20.53 with this bundle using the Morphe CLI. That run was before the "High Quality" pill hook was added, so it shows 3 edited classes; the current patch edits 4.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 800 520" role="img" aria-label="Patcher steps with matching log lines">
+      <defs><marker id="a8" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="hd"/></marker></defs>
+      <g>
+        <rect x="10" y="10" width="300" height="50" rx="7" class="tool"/><text x="24" y="40" class="md b">1  Load bundles, filter by app</text>
+        <rect x="10" y="74" width="300" height="50" rx="7" class="tool"/><text x="24" y="104" class="md b">2  Resolve dependsOn, order patches</text>
+        <rect x="10" y="138" width="300" height="50" rx="7" class="tool"/><text x="24" y="168" class="md b">3  Read dex lazily; resources on request</text>
+        <rect x="10" y="202" width="300" height="50" rx="7" class="tool"/><text x="24" y="232" class="md b">4  Merge extensions (extendWith)</text>
+        <rect x="10" y="266" width="300" height="50" rx="7" class="repo"/><text x="24" y="296" class="md b">5  execute each patch, in order</text>
+        <rect x="10" y="330" width="300" height="50" rx="7" class="repo"/><text x="24" y="360" class="md b">6  finalize blocks</text>
+        <rect x="10" y="394" width="300" height="50" rx="7" class="tool"/><text x="24" y="424" class="md b">7  Write changed dex and resources</text>
+        <rect x="10" y="458" width="300" height="50" rx="7" class="tool"/><text x="24" y="488" class="md b">8  Align, sign, save</text>
+      </g>
+      <g>
+        <path d="M160,60 L160,70" class="ln" marker-end="url(#a8)"/>
+        <path d="M160,124 L160,134" class="ln" marker-end="url(#a8)"/>
+        <path d="M160,188 L160,198" class="ln" marker-end="url(#a8)"/>
+        <path d="M160,252 L160,262" class="ln" marker-end="url(#a8)"/>
+        <path d="M160,316 L160,326" class="ln" marker-end="url(#a8)"/>
+        <path d="M160,380 L160,390" class="ln" marker-end="url(#a8)"/>
+        <path d="M160,444 L160,454" class="ln" marker-end="url(#a8)"/>
+      </g>
+      <rect x="330" y="10" width="460" height="498" rx="8" class="box"/>
+      <g class="mono">
+        <text x="344" y="32">Loading patches from 1 bundle(s)...</text>
+        <text x="344" y="50">Filtering patches for …youtube.music v9.20.53</text>
+        <text x="344" y="100" style="fill:var(--muted)">saavnSettingsPatch before JioSaavn 320 kbps</text>
+        <text x="344" y="160">Decoded 1 of 5823 files on request</text>
+        <text x="344" y="224" style="fill:var(--muted)">extension.mpe classes added</text>
+        <text x="344" y="280">Executing patches</text>
+        <text x="344" y="298" style="fill:var(--muted)">fingerprints match, instructions edited</text>
+        <text x="344" y="352" style="fill:var(--muted)">(Morphe settings merges add-on prefs here)</text>
+        <text x="344" y="404">Compiling patched dex files (mode: STRIP_FAST)</text>
+        <text x="344" y="420">Changed 3 of 72060 classes to mutable</text>
+        <text x="344" y="436">Writing 3 new classes to new DEX files</text>
+        <text x="344" y="452">Compiling modified resources</text>
+        <text x="344" y="476">Aligning APK</text>
+        <text x="344" y="494">Patching took 3.4 seconds</text>
+      </g>
+    </svg>
+    <figcaption>The patcher is lazy on purpose. Only the classes a patch actually edits become "mutable" and get rewritten into a new dex file (3 of 72,060 here); the rest are copied as they were. Resources are decoded only when a patch asks for one.</figcaption>
+  </figure>
+  <p><b>Why <code>finalize</code> exists.</b> Morphe's settings patch can't build the settings screen in <code>execute</code>, because other patches are still adding preferences then. It collects them and writes <code>morphe_prefs.xml</code> in <code>finalize</code>, after every <code>execute</code> has run. Add-on bundles take part through a file contract: they write <code>morphe_addon_prefs.xml</code> during <code>execute</code>, and the settings patch merges and deletes it during <code>finalize</code>. That's how v2k's switches appear under Player.</p>
+</section>
+
+<!-- 9 -->
+<section>
+  <span class="step">9 · Several bundles in one run</span>
+  <h2>Bundles share one app, so they must not collide</h2>
+  <figure class="fig">
+    <svg viewBox="0 0 800 220" role="img" aria-label="Morphe Patches and v2k patches both edit the same app in one run; they cooperate through the add-on prefs file and must use different class packages">
+      <defs><marker id="a9" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="hd"/></marker></defs>
+      <rect x="10" y="20" width="230" height="80" rx="8" class="tool"/>
+      <text x="24" y="46" class="md b">Morphe Patches</text>
+      <text x="24" y="68" class="mono">Lapp/morphe/extension/…</text>
+      <text x="24" y="86" class="sm">creates morphe_prefs.xml</text>
+      <rect x="10" y="120" width="230" height="80" rx="8" class="repo"/>
+      <text x="24" y="146" class="md b">v2k patches</text>
+      <text x="24" y="168" class="mono">Lapp/template/extension/saavn/…</text>
+      <text x="24" y="186" class="sm">writes morphe_addon_prefs.xml</text>
+      <path d="M240,60 L330,100" class="ln" marker-end="url(#a9)"/>
+      <path d="M240,160 L330,120" class="ln" marker-end="url(#a9)"/>
+      <rect x="334" y="60" width="160" height="100" rx="8" class="app"/>
+      <text x="348" y="88" class="md b">YouTube Music</text>
+      <text x="348" y="110" class="sm">one copy, edited</text>
+      <text x="348" y="128" class="sm">by both in turn</text>
+      <rect x="520" y="20" width="270" height="180" rx="8" class="box"/>
+      <text x="534" y="46" class="md b">Rules that keep it working</text>
+      <text x="534" y="72" class="sm">• own Java package for extension classes</text>
+      <text x="534" y="94" class="sm">• fingerprints skip Lapp/morphe/ classes,</text>
+      <text x="548" y="112" class="sm">which make the same Android calls</text>
+      <text x="534" y="134" class="sm">• talk through files, not each other's code</text>
+      <text x="534" y="156" class="sm">• never select the same patch from</text>
+      <text x="548" y="174" class="sm">two sources (see below)</text>
+    </svg>
+  </figure>
+  <p class="note">Real example: with both the old local bundle and v2k 1.0.0 enabled, Manager ran "JioSaavn 320 kbps" twice. The first run replaced YouTube's <code>AudioTrack.Builder.build()</code> call with a call into the extension. The second run's fingerprint looked for that original call, found nothing, and the whole run failed with "Failed to match the fingerprint: AudioTrackBuildFingerprint".</p>
+</section>
+
+<!-- 10 -->
+<section>
+  <span class="step">10 · Creating a new patch</span>
+  <h2>The development loop used for this project</h2>
+  <ol>
+    <li><b>Find the behaviour.</b> Decompile the APK (<code>apktool d base.apk</code>) and search the smali for strings and Android calls near what you want to change, for example <code>MediaSession;-&gt;setPlaybackState</code>.</li>
+    <li><b>Write a fingerprint</b> on what won't change between versions: framework calls, string constants, parameter types. Avoid obfuscated names like <code>ii</code> or <code>dbn</code>.</li>
+    <li><b>Write the hook</b> in <code>execute</code>: as few instructions as possible, each one calling a static method in your extension.</li>
+    <li><b>Write the logic</b> in the extension as ordinary Android Java, wrapped in <code>try/catch</code> so failures fall back to the app's normal behaviour.</li>
+    <li><b>Build:</b> <code>ANDROID_HOME=~/Android/Sdk GITHUB_TOKEN=… ./gradlew buildAndroid</code>.</li>
+    <li><b>Apply it on your computer:</b> <code>java -jar morphe-desktop.jar patch -p patches.mpp --exclusive -e "JioSaavn 320 kbps" --validate base.apk</code>. A fingerprint miss shows up here, not on the phone.</li>
+    <li><b>Check the result:</b> <code>apktool d</code> the output and grep for your extension's package to see each hook in place.</li>
+    <li><b>Test on a device:</b> patch in Manager, then <code>adb logcat -s YTMusicHQ</code>.</li>
+    <li><b>Release</b> with a <code>feat:</code> or <code>fix:</code> commit on <code>dev</code> (pre-release), then merge to <code>main</code> (stable).</li>
+  </ol>
+</section>
+
+<!-- 11 -->
+<section>
+  <span class="step">11 · Gotchas met on this project</span>
+  <h2>What broke, and why</h2>
+  <div class="tbl"><table>
+    <tr><th>Symptom</th><th>Cause</th><th>Fix</th></tr>
+    <tr><td>Gradle: plugin fails with <code>IllegalArgumentException</code></td><td>No GitHub Packages credentials</td><td>Token with <code>read:packages</code> in <code>GITHUB_TOKEN</code> or <code>gpr.key</code></td></tr>
+    <tr><td>Gradle: "SDK location not found"</td><td>The extension is an Android library</td><td>Set <code>ANDROID_HOME</code></td></tr>
+    <tr><td>CLI: "Applying 0 patches"</td><td>APK's package name isn't the one in <code>Compatibility</code> (e.g. an already-patched <code>app.morphe…</code> APK)</td><td>Patch the original APK</td></tr>
+    <tr><td>Manager: "Failed to match the fingerprint"</td><td>Same patch selected from two sources</td><td>Remove the old source</td></tr>
+    <tr><td>Release run red after publishing</td><td>Missing <code>issues</code>/<code>pull-requests</code> permission; attestation on a private repo</td><td>Added permissions; skip attest when private</td></tr>
+    <tr><td>Merged to <code>main</code>, no release</td><td>Head commit was the bot's <code>[skip ci]</code> commit</td><td><code>gh workflow run Release --ref main</code></td></tr>
+  </table></div>
+</section>
+
+<section>
+  <span class="step">Glossary</span>
+  <h2>Terms</h2>
+  <dl class="glossary">
+    <dt>.mpp</dt><dd>Morphe patch bundle: patch code as JVM classes and as dex, the extension, and a manifest, in one zip.</dd>
+    <dt>.mpe</dt><dd>Morphe extension: a dex file of Java code that a patch merges into the app with <code>extendWith</code>.</dd>
+    <dt>patcher</dt><dd>The morphe-patcher library that applies patches. Manager, Desktop and the CLI all embed it.</dd>
+    <dt>fingerprint</dt><dd>A description of a method used to find it in obfuscated code.</dd>
+    <dt>execute / finalize</dt><dd>A patch's two phases: its edits, and work that must wait until every patch has made its edits.</dd>
+    <dt>dependsOn</dt><dd>Patches that must run before this one. They're applied automatically.</dd>
+    <dt>Compatibility</dt><dd>The app package and versions a patch is for. Drives what Manager shows.</dd>
+    <dt>patches-bundle.json</dt><dd>File in the repo that tells Manager the latest version and where to download it.</dd>
+    <dt>semantic-release</dt><dd>Tool that turns commit messages into version numbers, changelogs and GitHub releases.</dd>
+  </dl>
+</section>
+
+</main>
