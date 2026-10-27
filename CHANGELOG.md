@@ -1,3 +1,15 @@
+## 1.0.0 (2026-10-27)
+
+### 🐛 Bug Fixes
+
+* name the bundle v2k patches ([28a45aa](https://github.com/viswanathanTJ/ytmusic-hq-patches/commit/28a45aa93ce758b68f80c401cc83ddf07521380d))
+
+### ✨ New Features
+
+* Always high audio quality patch for YouTube Music ([635a8d9](https://github.com/viswanathanTJ/ytmusic-hq-patches/commit/635a8d9bc718b76b29feeafccda0dd1bd63ca5f1))
+* JioSaavn 320 kbps patch for YouTube Music ([3935aee](https://github.com/viswanathanTJ/ytmusic-hq-patches/commit/3935aeecc10fa8f01229f638a5d4df943b8a94fd))
+* remove the Always high audio quality patch ([d081221](https://github.com/viswanathanTJ/ytmusic-hq-patches/commit/d08122123fd513d585cc8fd5c36791531f8a9abe))
+
 ## [1.0.0-dev.3](https://github.com/viswanathanTJ/ytmusic-hq-patches/compare/v1.0.0-dev.2...v1.0.0-dev.3) (2026-10-27)
 
 ### 🐛 Bug Fixes
