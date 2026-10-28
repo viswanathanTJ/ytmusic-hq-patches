@@ -66,6 +66,8 @@ final class SaavnPlayback {
     private static int generation;
     private static boolean resolving;
     private static JioSaavn.Result result;
+    /** A remembered link failed and was searched again; only once per song. */
+    private static boolean relookedUp;
 
     // YouTube's player.
     private static int ytState = PlaybackState.STATE_NONE;
@@ -124,12 +126,15 @@ final class SaavnPlayback {
         resolving = false;
         result = null;
         failed = false;
+        relookedUp = false;
         holdUntil = 0;
         // Without a length there is nothing to match against yet; it comes in a later update.
         track = length > 0 && !title.isEmpty()
                 ? new TrackMatcher.Track(title, artist.isEmpty()
                 ? new ArrayList<>() : Collections.singletonList(artist), album, length / 1000.0)
                 : null;
+        // Puts the grey pill on the player page for the new song, if it isn't there yet.
+        SaavnBadge.setHq(muted);
         evaluate();
     }
 
@@ -286,7 +291,7 @@ final class SaavnPlayback {
                     SaavnLog.i("YouTube audio for \"" + request.title + "\": " + found.reason);
                 } else {
                     SaavnLog.i("JioSaavn " + found.kbps + " kbps for \"" + request.title + "\": \""
-                            + found.title + "\" from " + found.album);
+                            + found.title + "\" from " + found.album + (found.remembered ? " (remembered)" : ""));
                 }
                 evaluate();
             });
@@ -343,6 +348,16 @@ final class SaavnPlayback {
             });
             created.setOnErrorListener((mp, what, extra) -> {
                 if (mp != player) return true;
+                if (result.remembered && !relookedUp) {
+                    // A remembered link may have moved; search once more before giving up.
+                    SaavnLog.i("Remembered JioSaavn link failed (" + what + ", " + extra + "), searching again");
+                    relookedUp = true;
+                    JioSaavn.forget(track);
+                    result = null;
+                    release();
+                    evaluate();
+                    return true;
+                }
                 SaavnLog.i("JioSaavn copy failed (" + what + ", " + extra + "), YouTube audio");
                 failed = true;
                 release();
@@ -402,7 +417,7 @@ final class SaavnPlayback {
         if (muted) return;
         muted = true;
         SaavnPatch.setYouTubeMuted(true);
-        SaavnBadge.setShown(true);
+        SaavnBadge.setHq(true);
         SaavnLog.i("Playing JioSaavn " + result.kbps + " kbps: \"" + result.title + "\"");
     }
 
@@ -410,7 +425,7 @@ final class SaavnPlayback {
         if (!muted) return;
         muted = false;
         SaavnPatch.setYouTubeMuted(false);
-        SaavnBadge.setShown(false);
+        SaavnBadge.setHq(false);
         SaavnLog.i("Playing YouTube audio");
     }
 }

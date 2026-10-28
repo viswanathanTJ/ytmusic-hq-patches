@@ -243,7 +243,9 @@ final class TrackMatcher {
         String first = "";
         if (!target.artists.isEmpty()) {
             String[] named = ARTIST_SEPARATORS.split(norm(target.artists.get(0)));
-            if (named.length > 0) first = norm(named[0]);
+            // Punctuation goes, like in the title: "G.V. Prakash" and "G. V. Prakash" must give
+            // the same query, so a search prefetched from the YouTube channel name is reused.
+            if (named.length > 0) first = named[0].replaceAll("[^\\p{L}\\p{N}' ]+", " ").replaceAll("\\s+", " ").trim();
         }
         Set<String> out = new LinkedHashSet<>();
         if (!first.isEmpty()) out.add((cleanTitle + " " + first).trim());

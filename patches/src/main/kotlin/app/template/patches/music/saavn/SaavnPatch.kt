@@ -1,11 +1,14 @@
 package app.template.patches.music.saavn
 
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
+import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.patch.resourcePatch
 import app.template.patches.shared.Constants.COMPATIBILITY_YOUTUBE_MUSIC
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 private const val EXTENSION_CLASS = "Lapp/template/extension/saavn/SaavnPatch;"
 
@@ -39,6 +42,12 @@ private val SAAVN_PREFERENCES = """
                 android:title="On mobile data"
                 android:summaryOn="JioSaavn 320 kbps when JioSaavn has the song. About 2.4 MB a minute"
                 android:summaryOff="YouTube audio" />
+            <SwitchPreference
+                android:key="ythq_prefer_song_version"
+                android:defaultValue="false"
+                android:title="Prefer song version"
+                android:summaryOn="A music video that starts is swapped for its song version, so JioSaavn 320 kbps can play. A video you switch to yourself stays a video. Needs Morphe's Enable audio/video switch patch"
+                android:summaryOff="Music videos play as they are" />
             <Preference
                 android:key="ythq_saavn_320_about"
                 android:selectable="false"
@@ -73,8 +82,10 @@ private val saavnSettingsPatch = resourcePatch {
 val saavn320Patch = bytecodePatch(
     name = "JioSaavn 320 kbps",
     description = "Plays JioSaavn's 320 kbps AAC copy of the song when JioSaavn has the same recording, " +
-        "in step with YouTube Music's own player. Turn it on for Wi-Fi and mobile data separately in " +
-        "Morphe settings > Player > JioSaavn 320 kbps. Uses JioSaavn's private web API.",
+        "in step with YouTube Music's own player. A High Quality pill on the player page turns green " +
+        "while it plays. Turn it on for Wi-Fi and mobile data separately, and optionally swap music " +
+        "videos for their song version, in Morphe settings > Player > JioSaavn 320 kbps. " +
+        "Uses JioSaavn's private web API.",
     default = true,
 ) {
     compatibleWith(COMPATIBILITY_YOUTUBE_MUSIC)
@@ -103,6 +114,26 @@ val saavn320Patch = bytecodePatch(
                 "invoke-static { v$state }, $EXTENSION_CLASS->" +
                     "onSetPlaybackState(Landroid/media/session/PlaybackState;)V",
             )
+        }
+
+        // The songs that follow, to look the next one up early. Every place the queue is set:
+        // in 9.20.53 one method has two calls, clearing it (null) and setting the songs.
+        MediaSessionSetQueueFingerprint.matchAll().map { it.method }.distinct().forEach { method ->
+            method.implementation!!.instructions.withIndex()
+                .filter { (_, instruction) ->
+                    val reference = (instruction as? ReferenceInstruction)?.reference as? MethodReference
+                    reference?.definingClass == "Landroid/media/session/MediaSession;" &&
+                        reference.name == "setQueue"
+                }
+                .map { it.index }
+                .reversed() // Later insertions first, so earlier indexes stay valid.
+                .forEach { index ->
+                    val queue = method.getInstruction<FiveRegisterInstruction>(index).registerD
+                    method.addInstruction(
+                        index,
+                        "invoke-static { v$queue }, $EXTENSION_CLASS->onSetQueue(Ljava/util/List;)V",
+                    )
+                }
         }
 
         // The player page, for the "High Quality" pill after the artist name.

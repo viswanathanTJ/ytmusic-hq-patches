@@ -43,6 +43,20 @@ internal object MediaSessionSetPlaybackStateFingerprint : Fingerprint(
 )
 
 /**
+ * MediaSessionCompat publishing the "Up next" queue: the songs that follow, with their
+ * titles and artists, mix and radio suggestions included. Used to look up the next song
+ * before it starts.
+ *
+ * YouTube Music 9.20.53: two methods of `ii`, one per way the queue is set.
+ */
+internal object MediaSessionSetQueueFingerprint : Fingerprint(
+    filters = listOf(
+        methodCall(definingClass = "Landroid/media/session/MediaSession;", name = "setQueue"),
+    ),
+    custom = { _, classDef -> isAppClass(classDef) },
+)
+
+/**
  * The audio sink creating its AudioTrack, the output YouTube's sound plays through.
  *
  * YouTube Music 9.20.53: `daw`, the AudioTrack provider used by `DefaultAudioSink`.

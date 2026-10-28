@@ -54,44 +54,92 @@ final class JioSaavn {
         final String album;
         /** Why there is no URL, for the log. */
         final String reason;
+        /** Remembered from an earlier lookup rather than searched just now. */
+        final boolean remembered;
 
-        private Result(String url, int kbps, String title, String album, String reason) {
+        private Result(String url, int kbps, String title, String album, String reason, boolean remembered) {
             this.url = url;
             this.kbps = kbps;
             this.title = title;
             this.album = album;
             this.reason = reason;
+            this.remembered = remembered;
+        }
+
+        private Result(String url, int kbps, String title, String album, String reason) {
+            this(url, kbps, title, album, reason, false);
         }
 
         static Result miss(String reason) {
             return new Result(null, 0, null, null, reason);
+        }
+
+        JSONObject toJson() throws Exception {
+            return new JSONObject().put("url", url).put("kbps", kbps).put("title", title)
+                    .put("album", album).put("reason", reason);
+        }
+
+        static Result fromJson(JSONObject json) {
+            return new Result(json.optString("url", null), json.optInt("kbps"), json.optString("title", null),
+                    json.optString("album", null), json.optString("reason", null), true);
         }
     }
 
     private static final class CacheEntry {
         final long at;
         final Result result;
+        final JSONArray rows;
 
         CacheEntry(long at, Result result) {
             this.at = at;
             this.result = result;
+            this.rows = null;
+        }
+
+        CacheEntry(long at, JSONArray rows) {
+            this.at = at;
+            this.result = null;
+            this.rows = rows;
         }
     }
 
-    private static final Map<String, CacheEntry> cache =
-            new LinkedHashMap<String, CacheEntry>(64, 0.75f, true) {
-                @Override
-                protected boolean removeEldestEntry(Map.Entry<String, CacheEntry> eldest) {
-                    return size() > CACHE_SIZE;
-                }
-            };
+    /** Lookups kept on the phone; a match's stream link doesn't expire, a miss may stop being one. */
+    private static final String STORED_PREFIX = "saavn:";
+    private static final long KEEP_MATCH_MS = 30 * LookupCache.DAY_MS;
+    private static final long KEEP_MISS_MS = 3 * LookupCache.DAY_MS;
+    private static final int SEARCH_CACHE_SIZE = 50;
+
+    private static final Map<String, CacheEntry> cache = lru(CACHE_SIZE);
+    /** Raw search results by query, from playing songs and from prefetching the next one. */
+    private static final Map<String, CacheEntry> searches = lru(SEARCH_CACHE_SIZE);
+
+    private static Map<String, CacheEntry> lru(int maxEntries) {
+        return new LinkedHashMap<String, CacheEntry>(64, 0.75f, true) {
+            @Override
+            protected boolean removeEldestEntry(Map.Entry<String, CacheEntry> eldest) {
+                return size() > maxEntries;
+            }
+        };
+    }
+
+    private static String key(TrackMatcher.Track track) {
+        return track.title + '|' + track.artists + '|' + Math.round(track.durationSec);
+    }
 
     /** Blocking; call off the main thread. */
     static Result resolve(TrackMatcher.Track track) {
-        String key = track.title + '|' + track.artists + '|' + Math.round(track.durationSec);
+        String key = key(track);
         synchronized (cache) {
             CacheEntry hit = cache.get(key);
             if (hit != null && System.currentTimeMillis() - hit.at < CACHE_MS) return hit.result;
+        }
+        JSONObject stored = LookupCache.get(STORED_PREFIX + key);
+        if (stored != null) {
+            Result remembered = Result.fromJson(stored);
+            synchronized (cache) {
+                cache.put(key, new CacheEntry(System.currentTimeMillis(), remembered));
+            }
+            return remembered;
         }
 
         Result result;
@@ -104,7 +152,37 @@ final class JioSaavn {
         synchronized (cache) {
             cache.put(key, new CacheEntry(System.currentTimeMillis(), result));
         }
+        try {
+            LookupCache.put(STORED_PREFIX + key, result.toJson(),
+                    result.url != null ? KEEP_MATCH_MS : KEEP_MISS_MS);
+        } catch (Exception ex) {
+            SaavnLog.e("Could not remember lookup", ex);
+        }
         return result;
+    }
+
+    /** Drops a remembered result, e.g. when its stream link stopped working. */
+    static void forget(TrackMatcher.Track track) {
+        String key = key(track);
+        synchronized (cache) {
+            cache.remove(key);
+        }
+        LookupCache.remove(STORED_PREFIX + key);
+    }
+
+    /**
+     * Runs the searches for a song that plays later, so when it starts only the local
+     * length check is left. The length isn't known yet, so nothing is matched or stored
+     * here; the search results are kept for {@link #CACHE_MS}. Blocking.
+     */
+    static void prefetch(String title, String artist) {
+        TrackMatcher.Track track = new TrackMatcher.Track(title,
+                artist.isEmpty() ? new ArrayList<>() : java.util.Collections.singletonList(artist), "", Double.NaN);
+        try {
+            for (String query : TrackMatcher.queries(track)) search(query);
+        } catch (Exception ex) {
+            SaavnLog.e("Prefetch failed for \"" + title + "\"", ex);
+        }
     }
 
     private static Result lookup(TrackMatcher.Track track) throws Exception {
@@ -185,6 +263,18 @@ final class JioSaavn {
     }
 
     private static JSONArray search(String query) throws Exception {
+        synchronized (searches) {
+            CacheEntry hit = searches.get(query);
+            if (hit != null && System.currentTimeMillis() - hit.at < CACHE_MS) return hit.rows;
+        }
+        JSONArray rows = searchNow(query);
+        synchronized (searches) {
+            searches.put(query, new CacheEntry(System.currentTimeMillis(), rows));
+        }
+        return rows;
+    }
+
+    private static JSONArray searchNow(String query) throws Exception {
         String url = API + "?__call=search.getResults&_format=json&_marker=0&api_version=4"
                 + "&ctx=android&p=1&n=15&q=" + URLEncoder.encode(query, "UTF-8");
         HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();

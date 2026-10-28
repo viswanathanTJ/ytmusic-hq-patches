@@ -44,6 +44,7 @@ public final class SaavnPatch {
             String album = firstText(metadata, MediaMetadata.METADATA_KEY_ALBUM);
             long durationMs = metadata.getLong(MediaMetadata.METADATA_KEY_DURATION);
             SaavnPlayback.onTrack(title, artist, album, durationMs);
+            QueueWatcher.onTrack();
         } catch (Throwable ex) {
             SaavnLog.e("onSetMetadata failure", ex);
         }
@@ -55,8 +56,18 @@ public final class SaavnPatch {
             if (state == null) return;
             SaavnPlayback.onState(state.getState(), state.getPosition(),
                     state.getLastPositionUpdateTime(), state.getPlaybackSpeed());
+            UpNext.onActiveItem(state.getActiveQueueItemId());
         } catch (Throwable ex) {
             SaavnLog.e("onSetPlaybackState failure", ex);
+        }
+    }
+
+    /** Injection point, just before MediaSession.setQueue(queue). */
+    public static void onSetQueue(List<?> queue) {
+        try {
+            UpNext.onQueue(queue);
+        } catch (Throwable ex) {
+            SaavnLog.e("onSetQueue failure", ex);
         }
     }
 

@@ -11,12 +11,13 @@ Plays **JioSaavn's 320 kbps AAC copy** of the song you're listening to, when Jio
 - **Settings:** Morphe settings → Player → **JioSaavn 320 kbps**
   - **On Wi-Fi**: on by default
   - **On mobile data**: off by default (320 kbps is about 2.4 MB a minute)
-- **On the player page**, a **High Quality** pill appears after the artist name while JioSaavn's copy is playing.
+  - **Prefer song version**: off by default. A music video that starts is swapped for its song version in the same spot in the queue, so JioSaavn 320 kbps can play. A video you switch to yourself stays a video. Needs Morphe's *Enable audio/video switch* patch in the same patching run.
+- **On the player page**, a **High Quality** pill after the artist name shows the source: **green** while JioSaavn's 320 kbps copy is playing, **grey** for YouTube's own audio.
 - **YouTube's own audio plays instead** when JioSaavn has no matching recording, when the switch is off for the connection you're on, while casting, and whenever JioSaavn's copy fails to load, stalls or ends early.
 
-**What counts as a match:** the same title (ignoring brackets, "feat." credits and soundtrack credits like *(From "Master")*), the same version (a *live*, *remix*, *slowed* or *female* take never matches the studio track), at least one shared artist, and a length within **±2 s**, because JioSaavn's audio follows YouTube Music's playback position. Music videos are usually a different cut from the album track, so they stay on YouTube audio; play the song version instead.
+**What counts as a match:** the same title (ignoring brackets, "feat." credits and soundtrack credits like *(From "Master")*), the same version (a *live*, *remix*, *slowed* or *female* take never matches the studio track), at least one shared artist, and a length within **±2 s**, because JioSaavn's audio follows YouTube Music's playback position. Music videos are usually a different cut from the album track, so they stay on YouTube audio unless *Prefer song version* is on.
 
-**How it works:** one search call to JioSaavn per song, the stream link decrypted on the phone, then JioSaavn's audio is played in sync with YouTube Music's player (re-seeked if it drifts more than 0.3 s) while YouTube's own output is muted. The patch hooks Android's media session and audio output, not YouTube's internal code, so it should keep working on newer app versions.
+**How it works:** one search call to JioSaavn per song, the stream link decrypted on the phone, then JioSaavn's audio is played in sync with YouTube Music's player (re-seeked if it drifts more than 0.3 s) while YouTube's own output is muted. Lookups are remembered on the phone (matches for 30 days, misses for 3; a few hundred bytes a song, never audio), so a repeated song switches without searching. The next song in *Up next* is searched while the current one plays. The patch hooks Android's media session and audio output, not YouTube's internal code, so it should keep working on newer app versions.
 
 > [!IMPORTANT]
 > This uses JioSaavn's private web API, not a public or documented one. It can stop working whenever JioSaavn changes it; every song then simply stays on YouTube audio. Using it this way is against JioSaavn's terms of service. For personal use only. Not affiliated with YouTube, Google, JioSaavn or Morphe.
