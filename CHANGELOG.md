@@ -1,3 +1,9 @@
+## [1.1.0-dev.1](https://github.com/viswanathanTJ/ytmusic-hq-patches/compare/v1.0.0...v1.1.0-dev.1) (2026-10-28)
+
+### ✨ New Features
+
+* prefer song version, always-on pill, remembered and early lookups ([b856417](https://github.com/viswanathanTJ/ytmusic-hq-patches/commit/b85641768ba4e47e84aa15a44b61a60842d890e0))
+
 ## 1.0.0 (2026-10-27)
 
 ### 🐛 Bug Fixes

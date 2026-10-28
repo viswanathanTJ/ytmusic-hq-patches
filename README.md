@@ -34,7 +34,7 @@ Requires the official **Morphe patches** in the same patching run: they provide 
 ## 🩹 Patches list
 
 <!-- PATCHES_START EXPANDED -->
-> **[v1.0.0](https://github.com/viswanathanTJ/ytmusic-hq-patches/releases/tag/v1.0.0)**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;1 patches total
+> **[v1.1.0-dev.1](https://github.com/viswanathanTJ/ytmusic-hq-patches/releases/tag/v1.1.0-dev.1)**&nbsp;&nbsp;•&nbsp;&nbsp;`dev`&nbsp;&nbsp;•&nbsp;&nbsp;1 patches total
 <details open>
 <summary>📦 YouTube Music&nbsp;&nbsp;•&nbsp;&nbsp;1 patch</summary>
 <br>
@@ -46,7 +46,7 @@ Requires the official **Morphe patches** in the same patching run: they provide 
 
 | 💊&nbsp;Patch | 📜&nbsp;Description | ⚙️&nbsp;Options |
 |----------|----------------|-----------|
-| [JioSaavn 320 kbps](#jiosaavn-320-kbps) | Plays JioSaavn's 320 kbps AAC copy of the song when JioSaavn has the same recording, in step with YouTube Music's own player. Turn it on for Wi-Fi and mobile data separately in Morphe settings > Player > JioSaavn 320 kbps. Uses JioSaavn's private web API. |  |
+| [JioSaavn 320 kbps](#jiosaavn-320-kbps) | Plays JioSaavn's 320 kbps AAC copy of the song when JioSaavn has the same recording, in step with YouTube Music's own player. A High Quality pill on the player page turns green while it plays. Turn it on for Wi-Fi and mobile data separately, and optionally swap music videos for their song version, in Morphe settings > Player > JioSaavn 320 kbps. Uses JioSaavn's private web API. |  |
 
 </details>
 

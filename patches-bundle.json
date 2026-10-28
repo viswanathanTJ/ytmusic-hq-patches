@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-10-27T14:18:24",
-  "description": "## 1.0.0 (2026-10-27)\n\n### 🐛 Bug Fixes\n\n* name the bundle v2k patches ([28a45aa](https://github.com/viswanathanTJ/ytmusic-hq-patches/commit/28a45aa93ce758b68f80c401cc83ddf07521380d))\n\n### ✨ New Features\n\n* Always high audio quality patch for YouTube Music ([635a8d9](https://github.com/viswanathanTJ/ytmusic-hq-patches/commit/635a8d9bc718b76b29feeafccda0dd1bd63ca5f1))\n* JioSaavn 320 kbps patch for YouTube Music ([3935aee](https://github.com/viswanathanTJ/ytmusic-hq-patches/commit/3935aeecc10fa8f01229f638a5d4df943b8a94fd))\n* remove the Always high audio quality patch ([d081221](https://github.com/viswanathanTJ/ytmusic-hq-patches/commit/d08122123fd513d585cc8fd5c36791531f8a9abe))",
-  "download_url": "https://github.com/viswanathanTJ/ytmusic-hq-patches/releases/download/v1.0.0/patches-1.0.0.mpp",
+  "created_at": "2026-10-28T12:25:15",
+  "description": "## [1.1.0-dev.1](https://github.com/viswanathanTJ/ytmusic-hq-patches/compare/v1.0.0...v1.1.0-dev.1) (2026-10-28)\n\n### ✨ New Features\n\n* prefer song version, always-on pill, remembered and early lookups ([b856417](https://github.com/viswanathanTJ/ytmusic-hq-patches/commit/b85641768ba4e47e84aa15a44b61a60842d890e0))",
+  "download_url": "https://github.com/viswanathanTJ/ytmusic-hq-patches/releases/download/v1.1.0-dev.1/patches-1.1.0-dev.1.mpp",
   "signature_download_url": "",
-  "version": "1.0.0"
+  "version": "1.1.0-dev.1"
 }

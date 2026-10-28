@@ -1,10 +1,10 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "1.0.0",
+  "version": "1.1.0-dev.1",
   "patches": [
     {
       "name": "JioSaavn 320 kbps",
-      "description": "Plays JioSaavn's 320 kbps AAC copy of the song when JioSaavn has the same recording, in step with YouTube Music's own player. Turn it on for Wi-Fi and mobile data separately in Morphe settings > Player > JioSaavn 320 kbps. Uses JioSaavn's private web API.",
+      "description": "Plays JioSaavn's 320 kbps AAC copy of the song when JioSaavn has the same recording, in step with YouTube Music's own player. A High Quality pill on the player page turns green while it plays. Turn it on for Wi-Fi and mobile data separately, and optionally swap music videos for their song version, in Morphe settings > Player > JioSaavn 320 kbps. Uses JioSaavn's private web API.",
       "default": true,
       "category": null,
       "compatiblePackages": [
