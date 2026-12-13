@@ -67,7 +67,7 @@ public final class SaavnBadge {
     private static void apply() {
         Activity activity = activityRef.get();
         if (activity == null) return;
-        View container = activity.findViewById(id(activity, "title_and_artist_container"));
+        View container = playerTitleContainer(activity);
         if (container == null) return;
         View artist = container.findViewById(id(activity, "artist"));
         if (artist == null || !(artist.getParent() instanceof LinearLayout)) return;
@@ -76,6 +76,20 @@ public final class SaavnBadge {
         View existing = row.findViewWithTag(PILL_TAG);
         TextView pill = existing instanceof TextView ? (TextView) existing : addPill(activity, row, artist);
         style(activity, pill);
+    }
+
+    /**
+     * The player page view holding the title and the artist row.
+     * 9.20.53: title_and_artist_container. 9.35.54: current_song_view (same artist row inside).
+     */
+    private static View playerTitleContainer(Activity activity) {
+        for (String name : new String[]{"title_and_artist_container", "current_song_view"}) {
+            int id = id(activity, name);
+            if (id == 0) continue;
+            View container = activity.findViewById(id);
+            if (container != null) return container;
+        }
+        return null;
     }
 
     private static TextView addPill(Activity activity, LinearLayout row, View artist) {
