@@ -1,6 +1,7 @@
 package app.template.patches.music.saavn
 
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.bytecodePatch
@@ -156,13 +157,19 @@ val saavn320Patch = bytecodePatch(
             )
         }
 
-        AudioTrackSetVolumeFingerprint.let {
-            val call = it.instructionMatches.first()
-            val instruction = call.getInstruction<FiveRegisterInstruction>()
-            it.method.replaceInstruction(
-                call.index,
-                "invoke-static { v${instruction.registerC}, v${instruction.registerD} }, " +
-                    "$EXTENSION_CLASS->setVolume(Landroid/media/AudioTrack;F)I",
+        // The volume call is kept and only its volume is filtered first, so Morphe's Sonos Cast,
+        // which replaces this same call, still finds it whichever patch runs first.
+        // The volume register is free to overwrite: in 9.20.53 to 9.35.54 the call is followed
+        // by return-void.
+        AudioTrackSetVolumeFingerprint.method.let { method ->
+            val index = method.implementation!!.instructions.indexOfFirst(::isAudioTrackSetVolumeCall)
+            val call = method.getInstruction<FiveRegisterInstruction>(index)
+            method.addInstructions(
+                index,
+                """
+                    invoke-static { v${call.registerC}, v${call.registerD} }, $EXTENSION_CLASS->filterVolume(Landroid/media/AudioTrack;F)F
+                    move-result v${call.registerD}
+                """,
             )
         }
     }

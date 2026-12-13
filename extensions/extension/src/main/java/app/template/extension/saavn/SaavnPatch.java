@@ -85,8 +85,12 @@ public final class SaavnPatch {
         return track;
     }
 
-    /** Injection point. Replaces YouTube's AudioTrack.setVolume(volume) call. */
-    public static int setVolume(AudioTrack track, float volume) {
+    /**
+     * Injection point. Runs just before YouTube's AudioTrack.setVolume(volume) call and returns
+     * the volume that call should apply. The call itself stays in place, so other patches that
+     * hook it (Morphe's Sonos Cast) still find it, before or after this one.
+     */
+    public static float filterVolume(AudioTrack track, float volume) {
         try {
             synchronized (tracks) {
                 tracks.put(track, volume);
@@ -94,9 +98,9 @@ public final class SaavnPatch {
             // Ducking for a notification lowers YouTube's volume; JioSaavn's copy follows.
             SaavnPlayback.onYouTubeVolume(volume);
         } catch (Throwable ex) {
-            SaavnLog.e("setVolume failure", ex);
+            SaavnLog.e("filterVolume failure", ex);
         }
-        return track.setVolume(youTubeMuted ? 0f : volume);
+        return youTubeMuted ? 0f : volume;
     }
 
     /**

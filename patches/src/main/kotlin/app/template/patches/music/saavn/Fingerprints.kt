@@ -2,7 +2,11 @@ package app.template.patches.music.saavn
 
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.methodCall
+import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.ClassDef
+import com.android.tools.smali.dexlib2.iface.instruction.Instruction
+import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 /*
  * Every hook is on a call to an Android framework method. Framework names are not
@@ -79,13 +83,31 @@ internal object MusicActivityOnCreateFingerprint : Fingerprint(
 )
 
 /**
+ * YouTube's `AudioTrack.setVolume(F)I` call, or the same call after Morphe's Sonos Cast patch
+ * replaced it with its static `setVolume(AudioTrack, F)I`. Both take the track in register C
+ * and the volume in register D.
+ */
+internal fun isAudioTrackSetVolumeCall(instruction: Instruction): Boolean {
+    val reference = (instruction as? ReferenceInstruction)?.reference as? MethodReference ?: return false
+    if (reference.name != "setVolume" || reference.returnType != "I") return false
+    val parameters = reference.parameterTypes.map { it.toString() }
+    return when (instruction.opcode) {
+        Opcode.INVOKE_VIRTUAL ->
+            reference.definingClass == "Landroid/media/AudioTrack;" && parameters == listOf("F")
+        Opcode.INVOKE_STATIC -> parameters == listOf("Landroid/media/AudioTrack;", "F")
+        else -> false
+    }
+}
+
+/**
  * The audio sink applying its volume. Also how audio focus ducking lowers the sound.
  *
- * YouTube Music 9.20.53: `dbn.V()V` (DefaultAudioSink).
+ * YouTube Music 9.20.53: `dbn.V()V`; 9.35.54: `ccb.T()V` (DefaultAudioSink).
  */
 internal object AudioTrackSetVolumeFingerprint : Fingerprint(
-    filters = listOf(
-        methodCall(definingClass = "Landroid/media/AudioTrack;", name = "setVolume"),
-    ),
-    custom = { _, classDef -> isAppClass(classDef) },
+    returnType = "V",
+    custom = { method, classDef ->
+        isAppClass(classDef) &&
+            method.implementation?.instructions?.any(::isAudioTrackSetVolumeCall) == true
+    },
 )
