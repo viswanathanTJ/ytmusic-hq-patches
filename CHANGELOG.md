@@ -1,3 +1,9 @@
+## [1.1.2](https://github.com/viswanathanTJ/ytmusic-hq-patches/compare/v1.1.1...v1.1.2) (2026-12-13)
+
+### 🐛 Bug Fixes
+
+* show the High Quality pill on YouTube Music 9.35.54 ([a39b264](https://github.com/viswanathanTJ/ytmusic-hq-patches/commit/a39b26433ff56d0ffae4d4f125ad073bcab3b598))
+
 ## [1.1.2-dev.1](https://github.com/viswanathanTJ/ytmusic-hq-patches/compare/v1.1.1...v1.1.2-dev.1) (2026-12-13)
 
 ### 🐛 Bug Fixes
