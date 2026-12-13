@@ -1,4 +1,4 @@
-## [1.1.1-dev.1](https://github.com/viswanathanTJ/ytmusic-hq-patches/compare/v1.1.0...v1.1.1-dev.1) (2026-12-13)
+## [1.1.1](https://github.com/viswanathanTJ/ytmusic-hq-patches/compare/v1.1.0...v1.1.1) (2026-12-13)
 
 ### 🐛 Bug Fixes
 
