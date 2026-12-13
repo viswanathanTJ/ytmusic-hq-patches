@@ -1,3 +1,9 @@
+## [1.1.1-dev.1](https://github.com/viswanathanTJ/ytmusic-hq-patches/compare/v1.1.0...v1.1.1-dev.1) (2026-12-13)
+
+### 🐛 Bug Fixes
+
+* patch alongside Morphe's Sonos Cast patch ([5536066](https://github.com/viswanathanTJ/ytmusic-hq-patches/commit/5536066c01ffc7d59e4fcb5c3d1b0a4bb62b5743))
+
 ## [1.1.0](https://github.com/viswanathanTJ/ytmusic-hq-patches/compare/v1.0.0...v1.1.0) (2026-10-28)
 
 ### ✨ New Features
